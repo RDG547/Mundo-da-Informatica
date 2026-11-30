@@ -1026,28 +1026,11 @@
 <script src="{{ url_for('static', filename='js/form-validation.js') }}"></script>
 
 <script>
-    // Função para alternar visibilidade da senha
-    function togglePassword(passwordFieldId) {
-        const passwordField = document.getElementById(passwordFieldId);
-        const toggleIcon = passwordField.parentElement.querySelector('.password-toggle i');
-
-        if (passwordField.type === 'password') {
-            passwordField.type = 'text';
-            toggleIcon.classList.remove('fa-eye');
-            toggleIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordField.type = 'password';
-            toggleIcon.classList.remove('fa-eye-slash');
-            toggleIcon.classList.add('fa-eye');
-        }
-    }
-
-    // Garantir que a função esteja disponível globalmente
-    window.togglePassword = togglePassword;
-
     // Validação do formulário
     document.addEventListener('DOMContentLoaded', function () {
         const loginForm = document.getElementById('loginForm');
+        if (!loginForm || loginForm.dataset.authBound === 'true') return;
+        loginForm.dataset.authBound = 'true';
         const usernameEmail = document.getElementById('username_email');
         const password = document.getElementById('password');
         const loginBtn = document.getElementById('loginBtn');
@@ -1101,6 +1084,6 @@
 </script>
 
 <!-- Partículas interativas -->
-<script src="{{ url_for('static', filename='js/auth-particles.js') }}"></script>
-<script src="{{ url_for('static', filename='js/firebase-google-auth.js') }}"></script>
+<script src="{{ url_for('static', filename='js/auth-particles.js', v='20261129b') }}"></script>
+<script src="{{ url_for('static', filename='js/firebase-google-auth.js', v='20261129b') }}"></script>
 {% endblock %}

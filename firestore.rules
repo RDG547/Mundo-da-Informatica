@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Regras do Firestore do Mundo da Informática.
+// O navegador só LÊ o chat; toda escrita é feita pelo servidor com o Firebase
+// Admin SDK (que ignora estas regras). Por isso nenhuma escrita é liberada aqui.
+//
+// Só tokens customizados emitidos pelo site (/api/chat/firebase-token) contam:
+//   uid = "site_user_<id>", claims site_user_id e site_role.
+// Uma conta que apenas entrou com Google no Firebase não tem essas claims e não lê nada.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSiteUser() {
+      return request.auth != null
+        && request.auth.token.site_user_id is string
+        && request.auth.uid == 'site_user_' + request.auth.token.site_user_id;
+    }
+
+    // Igual a _is_chat_admin() no app.py: só o papel "admin".
+    function isChatAdmin() {
+      return isSiteUser() && request.auth.token.site_role == 'admin';
+    }
+
+    function canReadRoom(roomId) {
+      return isSiteUser() && (
+        roomId == 'todos'
+        || roomId == 'support_user_' + request.auth.token.site_user_id
+        || isChatAdmin()
+      );
+    }
+
+    match /chat_rooms/{roomId} {
+      allow get: if canReadRoom(roomId);
+      // Lista de chamados (where type == 'support') é só para administradores.
+      allow list: if isChatAdmin();
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if canReadRoom(roomId);
+        allow write: if false;
+      }
+    }
+
+    // Qualquer outra coleção fica fechada para o navegador.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

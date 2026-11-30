@@ -519,3 +519,22 @@ def test_admin_role_bypasses_commercial_limits(client):
         assert can_request_specific_content(user) is True
         assert _get_chat_permissions_for_user(user)["public_write"] is True
         assert user.plan == "free"
+
+
+def test_csp_allows_firebase_google_popup_login(client):
+    # signInWithPopup carrega https://apis.google.com/js/api.js e abre o iframe
+    # https://<authDomain>/__/auth/iframe; sem isso o login falha com auth/internal-error.
+    policy = app_module.CONTENT_SECURITY_POLICY
+    assert 'https://apis.google.com' in policy['script-src']
+    frame_origin = app_module._firebase_auth_frame_origin()
+    assert frame_origin in policy['frame-src']
+    assert frame_origin.startswith('https://') and frame_origin.endswith('.firebaseapp.com')
+
+    original = app_module.app.config.get('FIREBASE_AUTH_DOMAIN')
+    try:
+        app_module.app.config['FIREBASE_AUTH_DOMAIN'] = 'projeto-x.firebaseapp.com'
+        assert app_module._firebase_auth_frame_origin() == 'https://projeto-x.firebaseapp.com'
+        app_module.app.config['FIREBASE_AUTH_DOMAIN'] = 'x.com; script-src *'
+        assert app_module._firebase_auth_frame_origin() == 'https://*.firebaseapp.com'
+    finally:
+        app_module.app.config['FIREBASE_AUTH_DOMAIN'] = original

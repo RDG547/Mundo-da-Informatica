@@ -438,6 +438,14 @@ limiter = Limiter(
 
 # A aplicação ainda contém estilos e scripts inline legados. ``unsafe-inline``
 # fica restrito a esses dois tipos até a migração gradual para nonces/hashes.
+def _firebase_auth_frame_origin() -> str:
+    """Origem do iframe de autenticação do Firebase (signInWithPopup)."""
+    auth_domain = (app.config.get('FIREBASE_AUTH_DOMAIN', '') or '').strip().lower()
+    if re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)+', auth_domain):
+        return f'https://{auth_domain}'
+    return 'https://*.firebaseapp.com'
+
+
 CONTENT_SECURITY_POLICY = {
     'default-src': ["'self'"],
     'base-uri': ["'self'"],
@@ -449,6 +457,8 @@ CONTENT_SECURITY_POLICY = {
         'https://cdn.jsdelivr.net', 'https://www.gstatic.com',
         'https://js.stripe.com', 'https://connect.facebook.net',
         'https://www.googletagmanager.com',
+        # Firebase Auth (login com Google via popup) carrega gapi daqui.
+        'https://apis.google.com',
     ],
     'style-src': [
         "'self'", "'unsafe-inline'", 'https://fonts.googleapis.com',
@@ -466,6 +476,8 @@ CONTENT_SECURITY_POLICY = {
     'frame-src': [
         "'self'", 'https://js.stripe.com', 'https://hooks.stripe.com',
         'https://accounts.google.com',
+        # Iframe de autenticação do Firebase (authDomain do projeto).
+        _firebase_auth_frame_origin(),
     ],
 }
 

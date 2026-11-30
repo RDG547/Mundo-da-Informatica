@@ -16,7 +16,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.cacheTtlMs = 15000;
             this.loadingDelayMs = 90;
             this.loadingTimer = null;
-            this.fullReloadPaths = new Set();
+            // Complex auth and billing pages require a fresh document lifecycle.
+            this.fullReloadPaths = new Set(['/login', '/register', '/reset-password', '/planos', '/plans', '/checkout-success', '/checkout-cancel', '/pix-checkout-success']);
             this.init();
         }
 
@@ -28,6 +29,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.handleBrowserNavigation();
 
             // Initialize page styles for current page
+            // Track server-rendered page-specific inline styles for clean replacement.
+            document.head.querySelectorAll('style:not([data-static-base-style])').forEach(style => style.setAttribute('data-dynamic-style', 'true'));
             this.initializeCurrentPageStyles();
         }
 
@@ -273,7 +276,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
 
             if (link.dataset.noDynamic === 'true') return false;
 
-            if (this.shouldForceFullReload(url.pathname)) {
+            if (this.shouldForceFullReload(url.pathname) || this.shouldForceFullReload(window.location.pathname)) {
                 return false;
             }
 
@@ -281,7 +284,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         shouldForceFullReload(pathname) {
-            return this.fullReloadPaths.has(pathname);
+            const path = pathname.replace(/\/+$/, '') || '/';
+            return this.fullReloadPaths.has(path) || /^\/(reset-password|pix-checkout|pix-checkout-error)\//.test(path);
         }
 
         shouldInterceptForm(form) {
@@ -316,6 +320,10 @@ if (typeof window.DynamicLoader !== 'undefined') {
             const currentPath = window.location.pathname;
             const targetPath = targetUrl.pathname;
             const previousScrollPosition = preserveScroll ? window.scrollY : 0;
+            if (targetPath !== currentPath && (this.shouldForceFullReload(targetPath) || this.shouldForceFullReload(currentPath))) {
+                window.location.assign(targetUrl.href);
+                return;
+            }
 
             this.isLoading = true;
             this.showLoading();
@@ -446,7 +454,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     !style.hasAttribute('data-static-base-style')
                 ),
                 inlineStyles: Array.from(doc.querySelectorAll('style')).filter(style =>
-                    !style.hasAttribute('data-static-base-style')
+                    !style.hasAttribute('data-static-base-style') && !content.contains(style)
                 )
             };
 
@@ -504,7 +512,9 @@ if (typeof window.DynamicLoader !== 'undefined') {
             document.title = pageData.title;
             this.updateHeadMetadata(pageData.head);
 
-            // Load page-specific styles (skipped for admin)
+            // Hide the outgoing content before changing page-specific styles.
+            const outgoing = document.querySelector('.main-content-container');
+            if (outgoing) outgoing.style.opacity = '0';
             await this.loadPageStyles(url, pageData.styles);
 
             // Categorias e subcategorias administradas também entram ao vivo no menu.
@@ -536,8 +546,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     // Instant update for admin
                     mainContainer.innerHTML = pageData.content.innerHTML;
                     await this.loadPageScripts(url, pageData.scripts);
-                    this.executeInlineScripts(pageData.inlineScripts);
                     this.applyInlineStyles(pageData.inlineStyles);
+                    this.executeInlineScripts(pageData.inlineScripts);
                     this.executeContentScripts(mainContainer);
                     this.reinitializeComponents();
                     if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -551,8 +561,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
 
                     console.log('[DYNAMIC-LOADING] 📜 Carregando scripts');
                     await this.loadPageScripts(url, pageData.scripts);
-                    this.executeInlineScripts(pageData.inlineScripts);
                     this.applyInlineStyles(pageData.inlineStyles);
+                    this.executeInlineScripts(pageData.inlineScripts);
                     this.executeContentScripts(mainContainer);
 
                     // Reinicializa componentes imediatamente
@@ -993,6 +1003,11 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     .map(link => link.href)
             );
 
+            const retainedStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"][href]')).filter(link => desiredHrefs.has(link.href));
+            for (const link of retainedStyles) {
+                const source = desiredStyles.get(link.href);
+                link.media = source?.media || 'all';
+            }
             const pendingStyles = Array.from(desiredHrefs)
                 .filter((href) => !existingHrefs.has(href))
                 .map((href) => new Promise((resolve) => {
@@ -1003,11 +1018,10 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     link.setAttribute('data-dynamic-page-style', 'true');
                     if (sourceStyle?.id) link.id = sourceStyle.id;
                     if (sourceStyle?.media) link.media = sourceStyle.media;
-                    link.onload = () => resolve();
-                    link.onerror = () => resolve();
                     document.head.appendChild(link);
+                    this.ensureStylesheetReady(link).then(resolve);
                 }));
-            await Promise.all(pendingStyles);
+            await Promise.all([...pendingStyles, ...retainedStyles.map(link => this.ensureStylesheetReady(link))]);
         }
 
         ensureStylesheetReady(link) {

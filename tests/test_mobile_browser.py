@@ -125,3 +125,71 @@ def test_admin_drawer_and_modal_styles(browser_page,client):
         content=modal.locator('.modal-content').first
         rect=content.bounding_box()
         assert rect and rect['width'] <= 390 and rect['height'] <= 844
+
+@pytest.mark.parametrize('width', [320,390,768])
+def test_menu_after_scroll(browser_page,catalog,width):
+    page=browser_page
+    page.set_viewport_size({'width':width,'height':844})
+    ready(page,'/')
+    page.evaluate("window.scrollTo(0, 550)")
+    expect(page.locator('body > header')).to_have_class(re.compile('scrolled'))
+    page.locator('.mobile-menu-toggle').click()
+    menu=page.locator('#primary-navigation')
+    expect(menu).to_be_visible()
+    page.wait_for_timeout(350)
+    box=menu.bounding_box()
+    header=page.locator('body > header').bounding_box()
+    assert box and header
+    assert abs(box['y'] - (header['y']+header['height'])) <= 4, (box,header)
+    assert box['height'] >= 844-header['height']-12, box
+    assert box['y']+box['height'] <= 846, box
+    assert menu.evaluate("(el)=> { const r=el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-12)); }")
+    page.locator('[data-nav-group="categories"]').click()
+    expect(page.locator('#primary-navigation .dropdown.active > .dropdown-menu')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('.mobile-menu-toggle')).to_have_attribute('aria-expanded','false')
+    assert page.evaluate("window.scrollY") > 50
+
+def test_login_password_after_navigation(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    page.locator('.mobile-menu-toggle').click()
+    page.locator('#primary-navigation a[href="/login"]').click()
+    page.wait_for_url('**/login')
+    expect(page.locator('#loginForm')).to_be_visible()
+    field=page.locator('#password')
+    eye=page.locator('#loginForm .password-toggle')
+    field.fill('Sample-test-only-123')
+    eye.click()
+    expect(field).to_have_attribute('type','text')
+    expect(eye).to_have_attribute('aria-pressed','true')
+    assert field.evaluate("(el)=>parseFloat(getComputedStyle(el).paddingRight)") >= 56
+    assert eye.bounding_box()['width'] >= 44
+    eye.click()
+    expect(field).to_have_attribute('type','password')
+    assert field.input_value() == 'Sample-test-only-123'
+    page.go_back(wait_until='domcontentloaded')
+    page.wait_for_url(ORIGIN+'/')
+    page.locator('.mobile-menu-toggle').click()
+    page.locator('#primary-navigation a[href="/login"]').click()
+    page.wait_for_url('**/login')
+    field.fill('Another-test')
+    eye.click()
+    expect(field).to_have_attribute('type','text')
+
+def test_plans_styles_on_navigation(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    # Programmatic navigation is also used by site components.
+    page.evaluate("window.dynamicLoader.loadPage('/planos'); void 0")
+    page.wait_for_url('**/planos')
+    expect(page.locator('.plans-hero')).to_be_visible()
+    assert page.locator('#plans-css').evaluate("(el)=>!!el.sheet && el.media !== 'print'")
+    assert page.locator('.plans-hero').evaluate("(el)=>getComputedStyle(el).backgroundImage.includes('linear-gradient')")
+    assert page.locator('.plans-grid').evaluate("(el)=>getComputedStyle(el).display") == 'grid'
+    page.go_back(wait_until='domcontentloaded')
+    page.wait_for_url(ORIGIN+'/')
+    page.evaluate("window.dynamicLoader.loadPage('/planos'); void 0")
+    page.wait_for_url('**/planos')
+    expect(page.locator('.plans-hero')).to_be_visible()
+    assert page.locator('#plans-css').evaluate("(el)=>!!el.sheet && el.media !== 'print'")

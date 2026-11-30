@@ -12,8 +12,12 @@
     .navbar .mobile-menu-toggle,.navbar .dark-mode { min-width:44px; min-height:44px; flex-shrink:0; padding:8px; }
     .navbar .auth-section { flex:0 0 auto; margin:0!important; gap:0; }
     .navbar .auth-section .user-dropdown { display:none!important; }
-    .navbar .nav-menu { top:70px!important; bottom:0!important; height:auto!important; max-height:calc(100dvh - 70px); width:100%!important; max-width:100%; padding:12px 12px max(20px,env(safe-area-inset-bottom)); align-items:stretch; justify-content:flex-start; gap:4px; overflow-y:auto!important; overflow-x:hidden!important; overscroll-behavior:contain; visibility:hidden; background:var(--card-bg,var(--white-color,#fff)); color:var(--text-color,#202735); }
+    .navbar .nav-menu { position:absolute!important; top:100%!important; bottom:auto!important; height:calc(100vh - var(--mdi-header-height,70px))!important; height:calc(100dvh - var(--mdi-header-height,70px))!important; max-height:calc(100dvh - var(--mdi-header-height,70px)); box-sizing:border-box; width:100%!important; max-width:100%; padding:12px 12px max(20px,env(safe-area-inset-bottom)); align-items:stretch; justify-content:flex-start; gap:4px; overflow-y:auto!important; overflow-x:hidden!important; overscroll-behavior:contain; visibility:hidden; background:var(--card-bg,var(--white-color,#fff)); color:var(--text-color,#202735); }
     .navbar .nav-menu.active { visibility:visible; left:0; }
+    body:not(.admin-page) > header.scrolled, body:not(.admin-page) > header .navbar.scrolled { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
+    body:not(.admin-page) > header .navbar { position:relative; }
+    body:not(.admin-page) > header .navbar .container { position:static; }
+    .navbar .nav-menu { justify-content:flex-start!important; flex-direction:column; margin:0!important; }
     .navbar .nav-menu > li { display:block; min-width:0; }
     .navbar .nav-menu > li > a { justify-content:flex-start!important; padding:12px!important; min-height:48px; height:auto; white-space:normal!important; color:var(--text-color,#202735); overflow-wrap:anywhere; }
     .navbar .nav-menu .dropdown-arrow { margin-left:auto; }
@@ -109,3 +113,9 @@
     .floating-chat-panel.open { z-index:35000; }
     html.mdi-nav-open .floating-chat-panel.open { z-index:1300; }
 }
+
+/* Login eye: independent hit area, with reserved space even while password is visible. */
+#loginForm .input-with-icon #password { padding-right:3.75rem!important; box-sizing:border-box; }
+#loginForm .input-with-icon .password-toggle { position:absolute; right:6px; left:auto; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:8px; background:transparent; color:var(--gray-color,#687384); cursor:pointer; z-index:2; }
+#loginForm .input-with-icon .password-toggle i { position:static!important; transform:none!important; pointer-events:none; }
+#loginForm .password-toggle:focus-visible { outline:2px solid var(--primary-color,#3a86ff); outline-offset:1px; }

@@ -10,7 +10,12 @@
     let returnFocus = null;
     const nav = () => document.getElementById('primary-navigation');
     const navButton = () => document.querySelector('.mobile-menu-toggle');
+    function measureNavHeight() {
+        const header = nav()?.closest('header');
+        if (header && navMedia.matches) document.documentElement.style.setProperty('--mdi-header-height', Math.ceil(header.getBoundingClientRect().height) + 'px');
+    }
     function syncNav(open) {
+        measureNavHeight();
         const menu = nav();
         if (!menu) return;
         menu.classList.toggle('active', open);
@@ -47,6 +52,7 @@
     window.mdiCloseMobileAdmin = () => { if (adminMedia.matches && document.documentElement.classList.contains('mdi-admin-open')) syncAdmin(false); };
     function prepare() {
         const menu = nav();
+        measureNavHeight();
         if (menu) {
             menu.querySelectorAll('.dropdown-submenu').forEach(group => {
                 const child = group.querySelector(':scope > .submenu-content');
@@ -120,6 +126,12 @@
     document.addEventListener('click', event => {
         if (adminMedia.matches && event.target.closest?.('#adminSidebar a[href]:not([href="#"])')) syncAdmin(false);
     });
+    if (window.ResizeObserver) {
+        const header = nav()?.closest('header');
+        if (header) new ResizeObserver(measureNavHeight).observe(header);
+    }
+    window.addEventListener('resize', measureNavHeight, {passive:true});
+    window.visualViewport?.addEventListener('resize', measureNavHeight, {passive:true});
     navMedia.addEventListener('change', () => syncNav(false));
     adminMedia.addEventListener('change', () => syncAdmin(false));
     const refresh = () => { if(navMedia.matches) syncNav(false); if(adminMedia.matches) syncAdmin(false); prepare(); };

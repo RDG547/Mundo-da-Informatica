@@ -16,13 +16,16 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.cacheTtlMs = 15000;
             this.loadingDelayMs = 90;
             this.loadingTimer = null;
-            this.fullReloadPaths = new Set();
+            this.fullReloadPaths = new Set(['/login', '/register', '/reset-password', '/reset-password-request', '/recuperar-senha']);
             this.init();
         }
 
         init() {
             this.installReadyEventFallbacks();
             this.bindEvents();
+            if (!document.body.classList.contains('admin-page')) {
+                document.querySelectorAll('head link[rel="stylesheet"]:not([data-static-base-style])').forEach(link => link.dataset.dynamicPageStyle = 'true');
+            }
             this.createLoadingIndicator();
             this.bindLoadingIndicatorBounds();
             this.handleBrowserNavigation();
@@ -200,7 +203,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             const currentIsAdmin = window.location.pathname.startsWith('/admin');
             const targetIsAdmin = url.pathname.startsWith('/admin');
 
-            if (currentIsAdmin !== targetIsAdmin || link.dataset.fullReload === 'true') {
+            if (currentIsAdmin !== targetIsAdmin || this.shouldForceFullReload(url.pathname) || link.dataset.fullReload === 'true') {
                 return url.href;
             }
 
@@ -281,7 +284,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         shouldForceFullReload(pathname) {
-            return this.fullReloadPaths.has(pathname);
+            return this.fullReloadPaths.has(pathname.replace(/\/$/, '') || '/') || /^\/(?:reset[-_]password|redefinir-senha)(?:\/|$)/.test(pathname);
         }
 
         shouldInterceptForm(form) {
@@ -315,6 +318,10 @@ if (typeof window.DynamicLoader !== 'undefined') {
             const targetUrl = new URL(url, window.location.origin);
             const currentPath = window.location.pathname;
             const targetPath = targetUrl.pathname;
+            if (this.shouldForceFullReload(targetPath)) {
+                window.location.assign(targetUrl.href);
+                return;
+            }
             const previousScrollPosition = preserveScroll ? window.scrollY : 0;
 
             this.isLoading = true;
@@ -446,7 +453,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     !style.hasAttribute('data-static-base-style')
                 ),
                 inlineStyles: Array.from(doc.querySelectorAll('style')).filter(style =>
-                    !style.hasAttribute('data-static-base-style')
+                    !style.hasAttribute('data-static-base-style') && !content.contains(style)
                 )
             };
 
@@ -504,7 +511,11 @@ if (typeof window.DynamicLoader !== 'undefined') {
             document.title = pageData.title;
             this.updateHeadMetadata(pageData.head);
 
-            // Load page-specific styles (skipped for admin)
+            // The outgoing page must not be painted with the incoming route's styles.
+            const publicRoot = !new URL(url, window.location.origin).pathname.startsWith('/admin')
+                ? document.querySelector('.main-content-container') : null;
+            if (publicRoot) { publicRoot.style.transition = 'none'; publicRoot.style.visibility = 'hidden'; }
+            try {
             await this.loadPageStyles(url, pageData.styles);
 
             // Categorias e subcategorias administradas também entram ao vivo no menu.
@@ -538,32 +549,28 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     await this.loadPageScripts(url, pageData.scripts);
                     this.executeInlineScripts(pageData.inlineScripts);
                     this.applyInlineStyles(pageData.inlineStyles);
-                    this.executeContentScripts(mainContainer);
+                    await this.executeContentScripts(mainContainer);
                     this.reinitializeComponents();
                     if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
                     // Smooth transition for public pages
-                    mainContainer.style.opacity = '0';
-                    mainContainer.style.transition = 'opacity 0.15s ease-in-out';
+                    mainContainer.style.opacity = '1';
 
                     console.log('[DYNAMIC-LOADING] 📄 Atualizando conteúdo da página');
                     mainContainer.innerHTML = pageData.content.innerHTML;
 
                     console.log('[DYNAMIC-LOADING] 📜 Carregando scripts');
+                    this.applyInlineStyles(pageData.inlineStyles);
                     await this.loadPageScripts(url, pageData.scripts);
                     this.executeInlineScripts(pageData.inlineScripts);
-                    this.applyInlineStyles(pageData.inlineStyles);
-                    this.executeContentScripts(mainContainer);
+                    await this.executeContentScripts(mainContainer);
 
                     // Reinicializa componentes imediatamente
                     this.reinitializeComponents();
 
-                    // Double rAF ensures the browser has painted with styles applied
-                    requestAnimationFrame(() => {
-                        requestAnimationFrame(() => {
-                            mainContainer.style.opacity = '1';
-                        });
-                    });
+                    // Let late DOM-ready callbacks execute before revealing the route.
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    await this.waitForNextPaint();
 
                     if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
@@ -574,6 +581,9 @@ if (typeof window.DynamicLoader !== 'undefined') {
 
             // Update active navigation
             this.updateActiveNavigation(url);
+            } finally {
+                if (publicRoot) { publicRoot.style.removeProperty('visibility'); publicRoot.style.removeProperty('transition'); }
+            }
         }
 
         refreshCurrentPage() {
@@ -814,6 +824,11 @@ if (typeof window.DynamicLoader !== 'undefined') {
         async loadPageStyles(url, styles) {
             const path = new URL(url, window.location.origin).pathname;
 
+            if (!path.startsWith('/admin')) {
+                await this.syncDynamicStyles(styles);
+                await this.waitForNextPaint();
+                return;
+            }
             // Reset all page-specific styles to print media (disabled)
             const faqCSS = document.getElementById('faq-css');
             const contactCSS = document.getElementById('contact-css');
@@ -975,39 +990,57 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         async syncDynamicStyles(styles) {
-            const desiredStyles = new Map();
-            styles.forEach((style) => {
-                if (!style.href) return;
-                desiredStyles.set(new URL(style.href, window.location.origin).href, style);
-            });
-            const desiredHrefs = new Set(desiredStyles.keys());
-
-            document.querySelectorAll('link[data-dynamic-page-style="true"]').forEach(link => {
-                if (!desiredHrefs.has(link.href)) {
-                    link.remove();
-                }
-            });
-
-            const existingHrefs = new Set(
-                Array.from(document.querySelectorAll('link[rel="stylesheet"][href]'))
-                    .map(link => link.href)
-            );
-
-            const pendingStyles = Array.from(desiredHrefs)
-                .filter((href) => !existingHrefs.has(href))
-                .map((href) => new Promise((resolve) => {
-                    const link = document.createElement('link');
-                    const sourceStyle = desiredStyles.get(href);
-                    link.rel = 'stylesheet';
+            const desired = new Map();
+            for (const source of styles) {
+                const href = source.getAttribute('href');
+                if (href) desired.set(new URL(href, window.location.origin).href, source);
+            }
+            const pending = [];
+            const publicPage = !window.location.pathname.startsWith('/admin');
+            for (const [href, source] of desired) {
+                let link = Array.from(document.querySelectorAll('link[rel="stylesheet"][href]')).find(el => el.href === href);
+                if (!link) {
+                    link = document.createElement('link');
+                    for (const attr of source.attributes) link.setAttribute(attr.name, attr.value);
                     link.href = href;
-                    link.setAttribute('data-dynamic-page-style', 'true');
-                    if (sourceStyle?.id) link.id = sourceStyle.id;
-                    if (sourceStyle?.media) link.media = sourceStyle.media;
-                    link.onload = () => resolve();
-                    link.onerror = () => resolve();
-                    document.head.appendChild(link);
-                }));
-            await Promise.all(pendingStyles);
+                    link.dataset.dynamicPageStyle = 'true';
+                    const dark = publicPage && document.querySelector('link[href*="/css/dark-mode.css"]');
+                    // Preserve the original cascade: route CSS before dark-mode and mobile overrides.
+                    if (dark) document.head.insertBefore(link, dark); else document.head.appendChild(link);
+                }
+                if (!link.hasAttribute('data-static-base-style')) {
+                    link.media = source.getAttribute('media') || 'all';
+                    if (source.id) link.id = source.id;
+                }
+                if (publicPage && new URL(href).origin === location.origin && link.media !== 'print') {
+                    pending.push(this.waitForPublicStylesheet(link));
+                } else if (!link.hasAttribute('data-static-base-style')) {
+                    pending.push(this.ensureStylesheetReady(link));
+                }
+            }
+            await Promise.all(pending);
+            document.querySelectorAll('link[data-dynamic-page-style="true"]').forEach(link => {
+                if (!desired.has(link.href)) link.remove();
+            });
+        }
+
+        waitForPublicStylesheet(link) {
+            if (this.isStylesheetReady(link)) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                let timer;
+                const done = (error) => {
+                    clearTimeout(timer);
+                    link.removeEventListener('load', loaded);
+                    link.removeEventListener('error', failed);
+                    error ? reject(error) : resolve();
+                };
+                const loaded = () => done();
+                const failed = () => done(new Error('Stylesheet unavailable: ' + link.href));
+                link.addEventListener('load', loaded, {once:true});
+                link.addEventListener('error', failed, {once:true});
+                timer = setTimeout(() => this.isStylesheetReady(link) ? loaded() : failed(), 8000);
+                if (this.isStylesheetReady(link)) loaded();
+            });
         }
 
         ensureStylesheetReady(link) {
@@ -1062,27 +1095,21 @@ if (typeof window.DynamicLoader !== 'undefined') {
             });
         }
 
-        executeContentScripts(container) {
-            // Execute scripts that are inside the loaded HTML content
-            const scripts = container.querySelectorAll('script');
-            scripts.forEach(oldScript => {
-                const newScript = document.createElement('script');
-
-                // Copy script content
-                if (oldScript.src) {
-                    newScript.src = oldScript.src;
-                } else {
-                    newScript.textContent = oldScript.textContent;
-                }
-
-                // Copy all attributes
-                Array.from(oldScript.attributes).forEach(attr => {
-                    newScript.setAttribute(attr.name, attr.value);
-                });
-
-                // Replace old script with new one to force execution
-                oldScript.parentNode.replaceChild(newScript, oldScript);
-            });
+        async executeContentScripts(container) {
+            for (const oldScript of container.querySelectorAll('script')) {
+                if (oldScript.type && !['text/javascript','application/javascript','module'].includes(oldScript.type)) continue;
+                const script = document.createElement('script');
+                for (const attr of oldScript.attributes) script.setAttribute(attr.name, attr.value);
+                script.textContent = oldScript.textContent;
+                if (script.src || script.type === 'module') {
+                    await new Promise(resolve => {
+                        script.async = false;
+                        script.onload = resolve;
+                        script.onerror = resolve;
+                        oldScript.replaceWith(script);
+                    });
+                } else oldScript.replaceWith(script);
+            }
         }
 
         initializeFAQ() {

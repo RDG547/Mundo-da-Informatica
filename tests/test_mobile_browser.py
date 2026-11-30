@@ -125,3 +125,71 @@ def test_admin_drawer_and_modal_styles(browser_page,client):
         content=modal.locator('.modal-content').first
         rect=content.bounding_box()
         assert rect and rect['width'] <= 390 and rect['height'] <= 844
+
+
+def test_scrolled_menu_fills_viewport(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    page.evaluate("window.scrollTo(0, 650)")
+    page.wait_for_function("window.scrollY > 100")
+    page.wait_for_timeout(400)
+    before=page.evaluate("window.scrollY")
+    page.locator('.mobile-menu-toggle').tap()
+    expect(page.locator('.mobile-menu-toggle')).to_have_attribute('aria-expanded','true')
+    page.wait_for_timeout(350)
+    bounds=page.evaluate("""() => {
+        const header=document.querySelector('body > header').getBoundingClientRect();
+        const menu=document.querySelector('#primary-navigation').getBoundingClientRect();
+        return {top:menu.top,bottom:menu.bottom,header:header.bottom,height:innerHeight,menuHeight:menu.height};
+    }""")
+    assert abs(bounds['top']-bounds['header']) <= 3, bounds
+    assert bounds['bottom'] >= bounds['height']-3, bounds
+    assert bounds['menuHeight'] > 300, bounds
+    page.locator('[data-nav-group="categories"]').tap()
+    expect(page.locator('[data-nav-group="categories"]')).to_have_attribute('aria-expanded','true')
+    page.locator('.mobile-menu-toggle').tap()
+    assert abs(page.evaluate("window.scrollY")-before) <= 3
+
+def test_login_password_after_navigation(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    page.locator('.mobile-menu-toggle').tap()
+    page.locator('#primary-navigation a[href="/login"]').first.tap()
+    page.wait_for_url("**/login")
+    expect(page.locator('#loginForm')).to_be_visible()
+    field=page.locator('#password')
+    eye=page.locator('#loginForm .password-toggle')
+    field.fill('test-password-only')
+    for _ in range(2):
+        eye.tap()
+        expect(field).to_have_attribute('type','text')
+        expect(eye).to_have_attribute('aria-pressed','true')
+        assert field.input_value() == 'test-password-only'
+        assert field.evaluate("(el)=>parseFloat(getComputedStyle(el).paddingRight)") >= 56
+        eye.tap()
+        expect(field).to_have_attribute('type','password')
+        expect(eye).to_have_attribute('aria-pressed','false')
+
+def test_plans_styles_ready_before_visible(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    page.evaluate("""() => {
+        window.mdiStyleFlashes=[];
+        const check=()=>{
+            const root=document.querySelector('.main-content-container');
+            const hero=document.querySelector('.plans-hero');
+            if(hero && root && getComputedStyle(root).visibility !== 'hidden' && Number(getComputedStyle(root).opacity)>0) {
+                if(!getComputedStyle(hero).backgroundImage.includes('gradient')) window.mdiStyleFlashes.push('unstyled');
+            }
+            requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+    }""")
+    for _ in range(2):
+        page.evaluate("window.dynamicLoader.loadPage(location.origin + '/planos')")
+        expect(page.locator('.plans-hero')).to_be_visible()
+        assert page.locator('.plans-hero').evaluate("(el)=>getComputedStyle(el).backgroundImage.includes('gradient')")
+        assert page.evaluate("window.mdiStyleFlashes.length") == 0
+        page.evaluate("window.dynamicLoader.loadPage(location.origin + '/')")
+        expect(page.locator('.hero')).to_be_visible()
+        assert page.locator('#plans-css').count()==0

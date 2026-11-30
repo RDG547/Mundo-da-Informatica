@@ -403,3 +403,39 @@ def test_home_hero_has_server_rendered_lines(client):
     body = client.get('/').get_data(as_text=True)
     assert 'class="hero-line hero-line-3d"' in body
     assert 'aria-label="Encontre o arquivo certo para o reparo!"' in body
+
+
+def test_admin_has_unlimited_entitlements_without_paid_subscription(client):
+    uid = create_user(username="admin_unlimited_test", plan="free", role="admin")
+    with app.app_context():
+        user = db.session.get(User, uid)
+        user.active_sessions = 100
+        user.weekly_downloads = 100
+        user.custom_weekly_limit = 1
+        db.session.commit()
+        entitlements = app_module.get_plan_entitlements(user)
+        assert entitlements["download_period"] == "unlimited"
+        assert entitlements["device_limit"] is None
+        assert entitlements["favorites_limit"] is None
+        assert entitlements["comments_limit"] is None
+        assert entitlements["download_history_access"]
+        assert entitlements["download_history_limit"] is None
+        assert app_module.check_user_download_limit(user)[0]
+        assert app_module.check_device_limit(user)[0]
+        assert app_module.can_request_specific_content(user)
+        assert app_module._can_user_write_public_chat(user)
+        assert user.plan == "free"
+    login(client, uid)
+    permissions = client.get("/api/user/permissions").get_json()
+    assert permissions["downloads"]["remaining"] == "ilimitado"
+    assert permissions["devices"]["limit"] == "ilimitado"
+    assert permissions["vip_area"]
+    assert client.get("/area-vip").status_code == 200
+    assert "Acesso administrativo ilimitado" in client.get("/planos").get_data(as_text=True)
+    regular_uid = create_user(username="regular_entitlement_test", plan="free")
+    login(client, regular_uid)
+    regular = client.get("/api/user/permissions").get_json()
+    assert regular["downloads"]["limit"] == 1
+    assert regular["devices"]["limit"] == 1
+    assert not regular["vip_area"]
+    assert client.get("/area-vip").status_code == 302

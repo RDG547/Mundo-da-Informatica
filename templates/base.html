@@ -184,7 +184,7 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" data-static-base-style="true">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/social.css') }}" data-static-base-style="true">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/click-effects.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/click-effects.css', v='20261129b') }}" data-static-base-style="true">
     {% set has_chat_access = current_user.is_authenticated %}
     {% if has_chat_access %}<link rel="stylesheet" href="{{ url_for('static', filename='css/realtime-chat.css') }}" data-static-base-style="true">{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/project-dropdowns.css') }}" data-static-base-style="true">
@@ -522,7 +522,7 @@
     data-user-id="{% if current_user.is_authenticated %}{{ current_user.id }}{% endif %}"
     data-authenticated="{% if current_user.is_authenticated %}true{% else %}false{% endif %}"
     data-user-name="{% if current_user.is_authenticated %}{{ (current_user.get_full_name() or current_user.username) }}{% endif %}"
-    data-user-plan="{% if current_user.is_authenticated %}{{ current_user.plan }}{% else %}free{% endif %}"
+    data-user-plan="{% if current_user.is_authenticated %}{{ 'vip' if current_user.role == 'admin' else current_user.plan }}{% else %}free{% endif %}"
     data-chat-backend-enabled="{% if chat_backend_available %}true{% else %}false{% endif %}"
     data-dark-mode-enabled="{% if site_configs.get('enable_dark_mode', True) %}true{% else %}false{% endif %}"
     data-user-avatar="{% if current_user.is_authenticated %}{{ get_image_url(current_user.profile_image, folder='profiles', default='default_profile.jpg') }}{% endif %}">
@@ -618,9 +618,9 @@
                     </li>
                     <li>
                         <a href="{{ url_for('vip_area') }}"
-                            class="dropdown-toggle {% if request.path == url_for('vip_area') %}active{% endif %}{% if current_user.is_authenticated and current_user.plan != 'vip' %} is-locked-feature{% endif %}"
+                            class="dropdown-toggle {% if request.path == url_for('vip_area') %}active{% endif %}{% if current_user.is_authenticated and current_user.role != 'admin' and current_user.plan != 'vip' %} is-locked-feature{% endif %}"
                             data-vip-link="true"
-                            data-vip-access="{% if current_user.is_authenticated and current_user.plan == 'vip' %}vip{% elif current_user.is_authenticated %}locked{% else %}guest{% endif %}"
+                            data-vip-access="{% if current_user.is_authenticated and (current_user.role == 'admin' or current_user.plan == 'vip') %}vip{% elif current_user.is_authenticated %}locked{% else %}guest{% endif %}"
                             data-plans-url="{{ url_for('plans') }}">
                             <i class="fas fa-gem"></i> Área VIP
                         </a>
@@ -767,8 +767,8 @@
     {% if request.endpoint != 'home' %}<script src="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.js"></script>{% endif %}
     {% endif %}
     {% set needs_firebase = request.endpoint in ['login', 'register'] or (has_chat_access and chat_backend_available) %}
-    {% if needs_firebase %}
     <script id="firebase-config" type="application/json" data-static-base-script="true">{{ firebase_public_config | tojson | safe }}</script>
+    {% if needs_firebase %}
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" data-static-base-script="true"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" data-static-base-script="true"></script>
     {% if has_chat_access and chat_backend_available %}
@@ -802,7 +802,7 @@
     <script src="{{ url_for('static', filename='js/search-suggestions.js') }}" data-static-base-script="true"></script>
 
     <!-- Dynamic Loading -->
-    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261129') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261129b') }}" data-static-base-script="true"></script>
 
     <!-- Particles Animation -->
     {% if request.endpoint == 'home' %}<script src="{{ url_for('static', filename='js/particles.js') }}"></script>{% endif %}

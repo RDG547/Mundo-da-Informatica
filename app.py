@@ -7445,7 +7445,7 @@ def get_user_permissions():
 
     permissions = {
         'plan': user.plan,
-        'plan_name': get_plan_metadata(user.plan)['label'],
+        'plan_name': 'Administrador' if user.role == 'admin' else get_plan_metadata(user.plan)['label'],
         'downloads': downloads_info,
         'comments': comments_info,
         'favorites': favorites_info,
@@ -7455,7 +7455,7 @@ def get_user_permissions():
         },
         'support': check_support_priority(user),
         'devices': {
-            'limit': entitlements['device_limit'],
+            'limit': entitlements['device_limit'] if entitlements['device_limit'] is not None else 'ilimitado',
             'active': user.active_sessions
         },
         'can_request_content': can_request_specific_content(user),
@@ -8603,7 +8603,7 @@ def privacy_policy():
 @app.route('/area-vip')
 @login_required
 def vip_area():
-    if current_user.plan != 'vip':
+    if not get_plan_entitlements(current_user)['vip_area']:
         flash('A Área VIP é exclusiva para assinantes VIP. Conheça o plano VIP para liberar esse acesso.', 'warning')
         return redirect(url_for('plans'))
 
@@ -10501,7 +10501,7 @@ def _chat_actor_role(user) -> str:
 
 
 def _can_user_write_public_chat(user) -> bool:
-    # O cargo administrativo não altera benefícios comerciais do plano.
+    # As permissões administrativas são resolvidas pela matriz de acesso.
     return bool(can_use_public_chat(user))
 
 
@@ -15838,7 +15838,7 @@ def check_download_limit_route():
         'remaining': int(remaining) if remaining != float('inf') else 'unlimited',
         'limit': int(limit) if limit != float('inf') else 'unlimited',
         'reset_time': reset_time.isoformat() if reset_time else None,
-        'plan': current_user.plan,
+        'plan': 'vip' if current_user.role == 'admin' else current_user.plan,
         'period': period  # 'daily', 'weekly' ou 'unlimited'
     })
 
@@ -16433,9 +16433,11 @@ def check_support_priority(user):
 
 def check_device_limit(user):
     """Verifica se o usuário pode acessar de mais dispositivos"""
-    limit = int(get_plan_entitlements(user)['device_limit'])
+    limit = get_plan_entitlements(user)['device_limit']
+    if limit is None:
+        return True, 'Acesso ilimitado para administradores.'
 
-    if user.active_sessions >= limit:
+    if (user.active_sessions or 0) >= limit:
         return False, f"Você atingiu o limite de {limit} dispositivo(s) simultâneo(s) do plano {user.plan.capitalize()}. Faça upgrade para acessar de mais dispositivos."
 
     return True, f"Acesso autorizado. Você pode usar até {limit} dispositivo(s)."

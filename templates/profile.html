@@ -74,7 +74,9 @@
 
             <h1 class="sidebar-profile-title">
                 {{ user.get_full_name() or user.username }}
-                {% if user.plan == 'vip' %}
+                {% if user.role == 'admin' %}
+                <span style="color: #d4a017;"><i class="fas fa-shield-alt"></i> Administrador — acesso ilimitado</span>
+                {% elif user.plan == 'vip' %}
                 <span style="color: #d4a017;"><i class="fas fa-crown"></i> <span data-plan-name="vip">{{ plan_pricing.vip.label }}</span></span>
                 {% elif user.plan == 'premium' %}
                 <span style="color: #667eea;"><i class="fas fa-star"></i> <span data-plan-name="premium">{{ plan_pricing.premium.label }}</span></span>
@@ -103,11 +105,11 @@
                     <span class="admin-nav-text">Favoritos</span>
                 </a>
 
-                {% if current_user.plan in ['premium', 'vip'] %}
+                {% if (current_user.role == 'admin' or current_user.plan in ['premium', 'vip']) %}
                 <a href="#download-history-section" class="admin-nav-item" data-profile-section-link="download-history-section">
                     <i class="fas fa-download admin-icon"></i>
                     <span class="admin-nav-text">Histórico de Downloads</span>
-                    {% if current_user.plan == 'premium' %}
+                    {% if current_user.role != 'admin' and current_user.plan == 'premium' %}
                     <span class="nav-badge" style="background: #667eea;">5</span>
                     {% endif %}
                 </a>

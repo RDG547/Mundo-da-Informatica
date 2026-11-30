@@ -91,7 +91,7 @@
                     </div>
                     <div class="profile-identity-row">
                         <span><i class="fas fa-gem"></i> Plano</span>
-                        <strong>{{ current_user.plan|upper }}</strong>
+                        <strong>{{ 'ADMINISTRADOR — ACESSO ILIMITADO' if current_user.role == 'admin' else current_user.plan|upper }}</strong>
                     </div>
                     <div class="profile-identity-row">
                         <span><i class="fas fa-layer-group"></i> Posts ativos</span>

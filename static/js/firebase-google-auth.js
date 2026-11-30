@@ -1,4 +1,27 @@
 (function () {
+    if (window.__mdiGoogleAuthInstalled) return;
+    window.__mdiGoogleAuthInstalled = true;
+    let sdkPromise = null;
+    function loadSdkScript(src) {
+        return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.dataset.staticBaseScript = 'true';
+            const timeout = setTimeout(() => { script.remove(); reject(new Error('Firebase SDK timeout')); }, 10000);
+            script.onload = () => { clearTimeout(timeout); resolve(); };
+            script.onerror = () => { clearTimeout(timeout); script.remove(); reject(new Error('Firebase SDK indisponível')); };
+            document.head.appendChild(script);
+        });
+    }
+    function ensureFirebaseSdk() {
+        if (window.firebase?.auth) return Promise.resolve();
+        if (!sdkPromise) sdkPromise = (async () => {
+            const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+            if (!window.firebase?.initializeApp) await loadSdkScript(base + 'firebase-app-compat.js');
+            if (!window.firebase?.auth) await loadSdkScript(base + 'firebase-auth-compat.js');
+        })().catch(error => { sdkPromise = null; throw error; });
+        return sdkPromise;
+    }
     let retryTimer = null;
     let retryCount = 0;
     const MAX_RETRIES = 20;
@@ -77,17 +100,12 @@
             return;
         }
 
-        if (typeof firebase === 'undefined' || !firebase?.auth) {
-            // Em navegação dinâmica, scripts externos podem carregar após este arquivo.
-            if (retryCount < MAX_RETRIES) {
-                retryCount += 1;
-                setButtonsState(true, 'Carregando autenticação Google...');
-                clearTimeout(retryTimer);
-                retryTimer = setTimeout(initializeGoogleAuth, 200);
-            } else {
-                setButtonsState(true, 'Biblioteca do Firebase não carregada.');
-            }
-            return;
+        if (!window.firebase?.auth) {
+            setButtonsState(true, 'Carregando autenticação Google...');
+            try { await ensureFirebaseSdk(); }
+            catch (error) { setButtonsState(true, 'Biblioteca do Firebase não carregada.'); return; }
+            if (!document.querySelector('[data-google-auth-button]')) return;
+            return initializeGoogleAuth();
         }
 
         retryCount = 0;

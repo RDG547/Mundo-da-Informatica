@@ -57,9 +57,7 @@
                         <div class="input-with-icon">
                             <i class="fas fa-lock"></i>
                             <input type="password" id="password" name="password" required>
-                            <span class="password-toggle" data-target="password" style="cursor: pointer;">
-                                <i class="fas fa-eye"></i>
-                            </span>
+                            <button type="button" class="password-toggle" data-target="password" aria-controls="password" aria-label="Mostrar senha" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
                         </div>
                         <div class="input-feedback"></div>
                         <div class="password-strength">
@@ -75,9 +73,7 @@
                         <div class="input-with-icon">
                             <i class="fas fa-lock"></i>
                             <input type="password" id="confirm_password" name="confirm_password" required>
-                            <span class="password-toggle" data-target="confirm_password" style="cursor: pointer;">
-                                <i class="fas fa-eye"></i>
-                            </span>
+                            <button type="button" class="password-toggle" data-target="confirm_password" aria-controls="confirm_password" aria-label="Mostrar senha" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
                         </div>
                         <div class="input-feedback"></div>
                     </div>
@@ -506,6 +502,10 @@
         transform: none;
         box-shadow: none;
     }
+    #registerForm #password, #registerForm #confirm_password { padding-right:3.75rem!important; box-sizing:border-box; }
+    #registerForm .password-toggle { position:absolute; right:4px; left:auto; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:44px; height:44px; padding:0; margin:0; border:0; border-radius:8px; background:transparent; color:var(--gray-color); cursor:pointer; z-index:2; }
+    #registerForm .password-toggle i { position:static; inset:auto; transform:none; pointer-events:none; }
+    #registerForm .password-toggle:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
 </style>
 
 <!-- Form validation utilities -->
@@ -516,7 +516,8 @@
     // Validação do formulário e verificação de força da senha
     function initRegisterForm() {
         const registerForm = document.getElementById('registerForm');
-        if (!registerForm) return;
+        if (!registerForm || registerForm.dataset.authBound === 'true') return;
+        registerForm.dataset.authBound = 'true';
         const name = document.getElementById('name');
         const username = document.getElementById('username');
         const email = document.getElementById('email');
@@ -760,27 +761,9 @@
         initRegisterForm();
     }
 
-    // Função para alternar visibilidade da senha
-    function togglePassword(passwordFieldId) {
-        const passwordField = document.getElementById(passwordFieldId);
-        const toggleIcon = passwordField.parentElement.querySelector('.password-toggle i');
-
-        if (passwordField.type === 'password') {
-            passwordField.type = 'text';
-            toggleIcon.classList.remove('fa-eye');
-            toggleIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordField.type = 'password';
-            toggleIcon.classList.remove('fa-eye-slash');
-            toggleIcon.classList.add('fa-eye');
-        }
-    }
-
-    // Garantir que a função esteja disponível globalmente
-    window.togglePassword = togglePassword;
 </script>
 
 <!-- Partículas interativas -->
-<script src="{{ url_for('static', filename='js/auth-particles.js') }}"></script>
-<script src="{{ url_for('static', filename='js/firebase-google-auth.js') }}"></script>
+<script src="{{ url_for('static', filename='js/auth-particles.js', v='20261129b') }}"></script>
+<script src="{{ url_for('static', filename='js/firebase-google-auth.js', v='20261129b') }}"></script>
 {% endblock %}

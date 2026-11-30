@@ -16,7 +16,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.cacheTtlMs = 15000;
             this.loadingDelayMs = 90;
             this.loadingTimer = null;
-            this.fullReloadPaths = new Set(['/login', '/register', '/reset-password', '/reset-password-request', '/recuperar-senha']);
+            this.fullReloadPaths = new Set(['/reset-password', '/reset-password-request', '/recuperar-senha']);
             this.init();
         }
 
@@ -25,6 +25,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.bindEvents();
             if (!document.body.classList.contains('admin-page')) {
                 document.querySelectorAll('head link[rel="stylesheet"]:not([data-static-base-style])').forEach(link => link.dataset.dynamicPageStyle = 'true');
+                document.querySelectorAll('head style:not([data-static-base-style])').forEach(style => style.dataset.dynamicStyle = 'true');
             }
             this.createLoadingIndicator();
             this.bindLoadingIndicatorBounds();
@@ -298,7 +299,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             // Não interceptar forms com target="_blank"
             if (form.target === '_blank') return false;
             // Não interceptar o formulário de login
-            if (form.id === 'loginForm' || form.action.includes('/login')) return false;
+            if (['loginForm', 'registerForm'].includes(form.id) || ['/login', '/register'].includes(actionPath)) return false;
             // Não interceptar o formulário do chat em tempo real
             if (form.id === 'chat-message-form') return false;
             // Não interceptar o formulário de comentários, pois ele já possui tratamento AJAX próprio
@@ -376,14 +377,15 @@ if (typeof window.DynamicLoader !== 'undefined') {
         async fetchPageContent(url, options = {}) {
             const { force = false } = options;
             const cacheKey = this.normalizeCacheKey(url);
-            const cached = this.cache.get(cacheKey);
+            const isAuthPage = /^\/(login|register)\/?$/.test(new URL(url, window.location.origin).pathname);
+            const cached = isAuthPage ? null : this.cache.get(cacheKey);
             if (!force && cached && Date.now() - cached.createdAt < this.cacheTtlMs) {
                 return cached.pageData;
             }
 
             const response = await fetch(url, {
                 credentials: 'same-origin',
-                cache: force ? 'no-store' : 'default',
+                cache: force || isAuthPage ? 'no-store' : 'default',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest'
                 }
@@ -457,7 +459,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 )
             };
 
-            this.cache.set(cacheKey, { createdAt: Date.now(), pageData });
+            if (!isAuthPage) this.cache.set(cacheKey, { createdAt: Date.now(), pageData });
             return pageData;
         }
 
@@ -2097,6 +2099,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
 
         // Preload page
         async preloadPage(url) {
+            if (/^\/(login|register)\/?$/.test(new URL(url, window.location.origin).pathname)) return;
             try {
                 await this.fetchPageContent(url);
             } catch (error) {

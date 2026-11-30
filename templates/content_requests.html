@@ -23,7 +23,7 @@
                     <strong>Sugestão de conteúdo</strong>
                     <span>Disponível para todos, sem SLA ou prioridade.</span>
                 </button>
-                {% if current_user.is_authenticated and current_user.plan == 'vip' %}<button type="button" class="request-type-option{% if selected_type == 'vip_priority' %} active{% endif %}"
+                {% if current_user.is_authenticated and (current_user.role == 'admin' or current_user.plan == 'vip') %}<button type="button" class="request-type-option{% if selected_type == 'vip_priority' %} active{% endif %}"
                     data-request-type="vip_priority" role="tab" aria-selected="{{ 'true' if selected_type == 'vip_priority' else 'false' }}" aria-controls="contentRequestForm">
                     <i class="fas fa-crown" aria-hidden="true"></i>
                     <strong>Busca prioritária VIP</strong>
@@ -36,7 +36,7 @@
                 </button>{% endif %}
             </div>
 
-            {% if not current_user.is_authenticated or current_user.plan != 'vip' %}
+            {% if not current_user.is_authenticated or (current_user.role != 'admin' and current_user.plan != 'vip') %}
             <div class="request-access-note" id="requestAccessNote" role="status"{% if not priority_locked %} hidden{% endif %}>
                 <i class="fas fa-lock" aria-hidden="true"></i>
                 <span>A busca prioritária faz parte do VIP. Você pode enviar uma sugestão agora ou <a href="{{ url_for('plans') }}">comparar os planos</a>.</span>

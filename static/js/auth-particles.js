@@ -1,3 +1,6 @@
+(function () {
+    if (window.__mdiAuthParticlesInstalled) return;
+    window.__mdiAuthParticlesInstalled = true;
 /**
  * Interactive Particles for Auth Pages
  * Partículas interativas para páginas de login e cadastro
@@ -252,9 +255,13 @@ class InteractiveParticles {
 
 // Guardar instância atual para poder destruir antes de recriar
 let currentParticlesInstance = null;
+let particlesTimer = null;
 
 // Função para inicializar partículas em páginas de autenticação
 function initAuthParticles() {
+    clearTimeout(particlesTimer);
+    const section = document.querySelector('.login-section, .register-section');
+    if (currentParticlesInstance?.container === section && section?.isConnected) return;
     // Destruir instância anterior se existir
     if (currentParticlesInstance) {
         currentParticlesInstance.destroy();
@@ -262,7 +269,7 @@ function initAuthParticles() {
     }
 
     // Aguardar um pouco para garantir que o DOM está pronto
-    setTimeout(function() {
+    particlesTimer = setTimeout(function() {
         const loginSection = document.querySelector('.login-section');
         const registerSection = document.querySelector('.register-section');
 
@@ -349,3 +356,5 @@ if (typeof MutationObserver !== 'undefined') {
 // Disponibilizar globalmente
 window.InteractiveParticles = InteractiveParticles;
 window.initAuthParticles = initAuthParticles;
+
+})();

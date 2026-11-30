@@ -324,6 +324,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 return;
             }
             const previousScrollPosition = preserveScroll ? window.scrollY : 0;
+            // Close at navigation start, not after async content and scripts settle.
+            if (!preserveScroll) { window.mdiCloseMobileNav?.(); window.mdiCloseMobileAdmin?.(); }
 
             this.isLoading = true;
             this.showLoading();
@@ -523,7 +525,17 @@ if (typeof window.DynamicLoader !== 'undefined') {
             // Categorias e subcategorias administradas também entram ao vivo no menu.
             const navigation = document.querySelector('#primary-navigation');
             if (navigation && pageData.navigation && navigation.innerHTML !== pageData.navigation) {
+                const openGroupKeys = new Set(Array.from(navigation.querySelectorAll('.dropdown.active > [data-nav-group]')).map(el => el.dataset.navGroup));
+                const openSubmenuKeys = new Set(Array.from(navigation.querySelectorAll('.dropdown-submenu.active > .dropdown-item-main')).map(el => el.getAttribute('href')));
                 navigation.innerHTML = pageData.navigation;
+                if (document.documentElement.classList.contains('mdi-nav-open')) {
+                    navigation.querySelectorAll('.dropdown > [data-nav-group]').forEach(el => {
+                        if (openGroupKeys.has(el.dataset.navGroup)) { el.parentElement.classList.add('active'); el.setAttribute('aria-expanded', 'true'); }
+                    });
+                    navigation.querySelectorAll('.dropdown-submenu > .dropdown-item-main').forEach(el => {
+                        if (openSubmenuKeys.has(el.getAttribute('href'))) el.parentElement.classList.add('active');
+                    });
+                }
             }
 
             // Find main content container

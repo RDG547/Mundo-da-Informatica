@@ -193,3 +193,45 @@ def test_plans_styles_ready_before_visible(browser_page,catalog):
         page.evaluate("window.dynamicLoader.loadPage(location.origin + '/')")
         expect(page.locator('.hero')).to_be_visible()
         assert page.locator('#plans-css').count()==0
+
+
+def test_auth_navigation_preserves_document_and_eye_position(browser_page,catalog):
+    page = browser_page
+    ready(page, '/')
+    page.evaluate("window.__authNavigationMarker = 'same-document'")
+    page.locator('.mobile-menu-toggle').tap()
+    page.locator('#primary-navigation a[href="/login"]').first.tap()
+    page.wait_for_url('**/login')
+    expect(page.locator('#loginForm')).to_have_attribute('data-auth-bound', 'true')
+    assert page.evaluate("window.__authNavigationMarker") == 'same-document'
+    field = page.locator('#loginForm #password')
+    eye = page.locator('#loginForm .password-toggle')
+    field.fill('test-password')
+    eye.scroll_into_view_if_needed()
+    before = eye.bounding_box()
+    page.mouse.move(before['x'] + before['width']/2, before['y'] + before['height']/2)
+    page.mouse.down()
+    page.wait_for_timeout(150)
+    pressed = eye.bounding_box()
+    assert abs(pressed['y'] - before['y']) < 1
+    assert abs(pressed['x'] - before['x']) < 1
+    page.mouse.up()
+    expect(field).to_have_attribute('type', 'text')
+    expect(eye).to_have_attribute('aria-pressed', 'true')
+    page.evaluate("window.dynamicLoader.loadPage(location.origin + '/register?plan=premium')")
+    expect(page.locator('#registerForm')).to_have_attribute('data-auth-bound', 'true')
+    assert page.evaluate("window.__authNavigationMarker") == 'same-document'
+    expect(page.locator('#registerForm input[name="selected_plan"]')).to_have_value('premium')
+    page.locator('#registerForm #password').fill('Strong-test123')
+    assert page.locator('#strengthText').inner_text() != 'Força da senha'
+    page.locator('#registerForm .password-toggle[data-target="password"]').tap()
+    expect(page.locator('#registerForm #password')).to_have_attribute('type', 'text')
+    page.locator('#registerForm #confirm_password').fill('Strong-test123')
+    page.locator('#registerForm .password-toggle[data-target="confirm_password"]').tap()
+    expect(page.locator('#registerForm #confirm_password')).to_have_attribute('type', 'text')
+    page.go_back()
+    expect(page.locator('#loginForm')).to_have_attribute('data-auth-bound', 'true')
+    assert page.evaluate("window.__authNavigationMarker") == 'same-document'
+    page.locator('#loginForm #password').fill('another-test')
+    page.locator('#loginForm .password-toggle').tap()
+    expect(page.locator('#loginForm #password')).to_have_attribute('type', 'text')

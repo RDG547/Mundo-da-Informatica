@@ -10,6 +10,14 @@
     let returnFocus = null;
     const nav = () => document.getElementById('primary-navigation');
     const navButton = () => document.querySelector('.mobile-menu-toggle');
+    function sizeNav() {
+        const menu = nav();
+        const bar = document.getElementById('navbar');
+        if (!menu || !bar || !navMedia.matches || !menu.classList.contains('active')) return;
+        const viewport = window.visualViewport;
+        const bottom = (viewport?.offsetTop || 0) + (viewport?.height || window.innerHeight);
+        menu.style.setProperty('--mdi-menu-height', Math.max(0, Math.floor(bottom - bar.getBoundingClientRect().bottom)) + 'px');
+    }
     function syncNav(open) {
         const menu = nav();
         if (!menu) return;
@@ -20,7 +28,9 @@
         icon?.classList.toggle('fa-bars', !open);
         icon?.classList.toggle('fa-times', open);
         document.documentElement.classList.toggle('mdi-nav-open', open && navMedia.matches);
+        if (open && navMedia.matches) { sizeNav(); menu.scrollTop = 0; requestAnimationFrame(sizeNav); }
         if (!open) {
+            menu.style.removeProperty('--mdi-menu-height');
             menu.querySelectorAll('.dropdown.active,.dropdown-submenu.active').forEach(el => el.classList.remove('active'));
             menu.querySelectorAll('[aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded','false'));
         }
@@ -120,6 +130,9 @@
     document.addEventListener('click', event => {
         if (adminMedia.matches && event.target.closest?.('#adminSidebar a[href]:not([href="#"])')) syncAdmin(false);
     });
+    window.addEventListener('resize', sizeNav, {passive:true});
+    window.visualViewport?.addEventListener('resize', sizeNav, {passive:true});
+    window.visualViewport?.addEventListener('scroll', sizeNav, {passive:true});
     navMedia.addEventListener('change', () => syncNav(false));
     adminMedia.addEventListener('change', () => syncAdmin(false));
     const refresh = () => { if(navMedia.matches) syncNav(false); if(adminMedia.matches) syncAdmin(false); prepare(); };

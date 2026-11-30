@@ -109,3 +109,37 @@
     .floating-chat-panel.open { z-index:35000; }
     html.mdi-nav-open .floating-chat-panel.open { z-index:1300; }
 }
+
+/* Password control: keep the eye inside its own touch target, never over the text. */
+.input-with-icon > input#password.has-toggle { padding-right: 64px !important; box-sizing: border-box; }
+.input-with-icon > button.password-toggle {
+    position: absolute !important; right: 8px !important; left: auto !important;
+    top: 50% !important; transform: translateY(-50%) !important;
+    display: inline-flex !important; align-items: center; justify-content: center;
+    width: 44px; height: 44px; padding: 0; border: 0; background: transparent;
+    border-radius: 8px; color: var(--gray-color,#64748b); z-index: 2; cursor: pointer;
+}
+.input-with-icon > button.password-toggle > i { position: static !important; transform: none !important; pointer-events: none; }
+.input-with-icon > button.password-toggle:focus-visible { outline: 2px solid var(--primary-color,#3a86ff); outline-offset: -3px; }
+
+@media (max-width:1100px) {
+    /* A scrolled backdrop-filter establishes a containing block for fixed children.
+       Anchor the drawer to the actual navbar instead, with an explicit viewport height. */
+    html.mdi-nav-open body > header,
+    html.mdi-nav-open #navbar,
+    html.mdi-nav-open #navbar > .container {
+        overflow: visible !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    }
+    html.mdi-nav-open #navbar > .container { position: static !important; }
+    html.mdi-nav-open #navbar { position: relative !important; }
+    #navbar #primary-navigation {
+        position: absolute !important; top: 100% !important; bottom: auto !important;
+        height: var(--mdi-menu-height, calc(100vh - 70px)) !important;
+        max-height: var(--mdi-menu-height, calc(100vh - 70px)) !important;
+        box-sizing: border-box; flex-direction: column; align-items: stretch; justify-content: flex-start;
+        padding: 12px 12px max(20px,env(safe-area-inset-bottom)) !important;
+        z-index: 1001 !important; background: var(--card-bg,var(--white-color,#fff)) !important;
+        transition: none !important;
+    }
+    #navbar #primary-navigation.active { left: 0 !important; display: flex !important; }
+}

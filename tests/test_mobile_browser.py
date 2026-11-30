@@ -125,3 +125,62 @@ def test_admin_drawer_and_modal_styles(browser_page,client):
         content=modal.locator('.modal-content').first
         rect=content.bounding_box()
         assert rect and rect['width'] <= 390 and rect['height'] <= 844
+
+
+def test_menu_after_scrolling(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    page.evaluate("window.scrollTo(0, 800)")
+    page.wait_for_function("window.scrollY > 50 && document.querySelector('#navbar').classList.contains('scrolled')")
+    page.locator('.mobile-menu-toggle').click()
+    menu=page.locator('#primary-navigation')
+    expect(menu).to_be_visible()
+    rect=menu.bounding_box()
+    bar=page.locator('#navbar').bounding_box()
+    assert rect and bar
+    assert abs(rect['y'] - (bar['y'] + bar['height'])) <= 3, (rect,bar)
+    assert rect['height'] >= 700 and rect['y'] + rect['height'] <= 847, rect
+    group=page.locator('[data-nav-group="categories"]')
+    group.click()
+    expect(group).to_have_attribute('aria-expanded','true')
+    page.locator('.mobile-menu-toggle').click()
+    expect(menu).not_to_be_visible()
+    assert page.evaluate("window.scrollY") > 50
+
+def test_dynamic_login_password_and_plans(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    assert page.evaluate("window.passwordToggleInitialized === true")
+    for _ in range(2):
+        page.evaluate("() => window.dynamicLoader.loadPage(location.origin + '/login')")
+        field=page.locator('#password')
+        expect(field).to_be_visible()
+        field.fill('Senha-ficticia-123')
+        eye=page.locator('button.password-toggle[data-target="password"]')
+        expect(eye).to_be_visible()
+        assert float(field.evaluate("(el)=>parseFloat(getComputedStyle(el).paddingRight)")) >= 60
+        assert eye.bounding_box()['width'] >= 44
+        eye.click()
+        expect(field).to_have_attribute('type','text')
+        expect(field).to_have_value('Senha-ficticia-123')
+        eye.click()
+        expect(field).to_have_attribute('type','password')
+        page.evaluate("() => window.dynamicLoader.loadPage(location.origin + '/planos')")
+        expect(page.locator('.plans-section')).to_be_visible()
+        assert page.locator('#plans-css').evaluate("(el)=>!!el.sheet && el.media !== 'print'")
+        assert page.evaluate("window.plansPageInitialized === true")
+        expect(page.locator('[data-plan-card="free"]')).to_be_visible()
+        no_overflow(page,'dynamic plans')
+
+def test_slow_plans_styles_are_hidden_until_ready(browser_page,catalog):
+    page=browser_page
+    ready(page,'/')
+    observed=[]
+    def check_styles(route):
+        observed.append(page.locator('main').evaluate("(el)=>getComputedStyle(el).visibility"))
+        route.fallback()
+    page.route('**/static/css/plans.css*',check_styles)
+    page.evaluate("() => window.dynamicLoader.loadPage(location.origin + '/planos')")
+    assert observed == ['hidden'], observed
+    expect(page.locator('.plans-section')).to_be_visible()
+    assert page.locator('#plans-css').evaluate("(el)=>!!el.sheet")

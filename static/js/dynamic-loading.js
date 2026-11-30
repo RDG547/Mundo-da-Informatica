@@ -17,6 +17,17 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.loadingDelayMs = 90;
             this.loadingTimer = null;
             this.fullReloadPaths = new Set();
+            this.initialPublicLinks = Array.from(document.querySelectorAll('head link[rel="stylesheet"]:not([data-static-base-style])'));
+            this.initialPageStyles = [];
+            // Only authored page styles inside the two template blocks, not styles injected by shared scripts.
+            for (const parent of [document.head, document.body]) {
+                let inside = false;
+                for (const node of parent.childNodes) {
+                    if (node.nodeType === 8 && /^mdi-extra_(css|js)-start$/.test(node.data.trim())) inside = true;
+                    if (node.nodeType === 8 && /^mdi-extra_(css|js)-end$/.test(node.data.trim())) inside = false;
+                    if (inside && node.nodeType === 1 && node.matches('style:not([data-static-base-style])')) this.initialPageStyles.push(node);
+                }
+            }
             this.init();
         }
 
@@ -446,7 +457,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     !style.hasAttribute('data-static-base-style')
                 ),
                 inlineStyles: Array.from(doc.querySelectorAll('style')).filter(style =>
-                    !style.hasAttribute('data-static-base-style')
+                    !style.hasAttribute('data-static-base-style') && !content.contains(style)
                 )
             };
 
@@ -504,8 +515,6 @@ if (typeof window.DynamicLoader !== 'undefined') {
             document.title = pageData.title;
             this.updateHeadMetadata(pageData.head);
 
-            // Load page-specific styles (skipped for admin)
-            await this.loadPageStyles(url, pageData.styles);
 
             // Categorias e subcategorias administradas também entram ao vivo no menu.
             const navigation = document.querySelector('#primary-navigation');
@@ -530,42 +539,32 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     document.querySelector('#content');
             }
 
-            if (mainContainer && pageData.content) {
+            if (!mainContainer || !pageData.content) throw new Error('Missing page content');
+            const previousVisibility = mainContainer.style.visibility;
+            const previousOpacity = mainContainer.style.opacity;
+            const previousTransition = mainContainer.style.transition;
+            if (!isAdminPage) {
+                // Hide before changing the previous page's styles, not after the network wait.
+                mainContainer.style.transition = 'none';
+                mainContainer.style.visibility = 'hidden';
+            }
+            try {
+                await this.loadPageStyles(url, pageData.styles);
                 mainContainer.setAttribute('data-dynamic-loading-root', 'true');
-                if (isAdminPage) {
-                    // Instant update for admin
-                    mainContainer.innerHTML = pageData.content.innerHTML;
-                    await this.loadPageScripts(url, pageData.scripts);
-                    this.executeInlineScripts(pageData.inlineScripts);
-                    this.applyInlineStyles(pageData.inlineStyles);
-                    this.executeContentScripts(mainContainer);
-                    this.reinitializeComponents();
-                    if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
-                } else {
-                    // Smooth transition for public pages
-                    mainContainer.style.opacity = '0';
-                    mainContainer.style.transition = 'opacity 0.15s ease-in-out';
-
-                    console.log('[DYNAMIC-LOADING] 📄 Atualizando conteúdo da página');
-                    mainContainer.innerHTML = pageData.content.innerHTML;
-
-                    console.log('[DYNAMIC-LOADING] 📜 Carregando scripts');
-                    await this.loadPageScripts(url, pageData.scripts);
-                    this.executeInlineScripts(pageData.inlineScripts);
-                    this.applyInlineStyles(pageData.inlineStyles);
-                    this.executeContentScripts(mainContainer);
-
-                    // Reinicializa componentes imediatamente
-                    this.reinitializeComponents();
-
-                    // Double rAF ensures the browser has painted with styles applied
-                    requestAnimationFrame(() => {
-                        requestAnimationFrame(() => {
-                            mainContainer.style.opacity = '1';
-                        });
-                    });
-
-                    if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (!isAdminPage) this.applyInlineStyles(pageData.inlineStyles);
+                mainContainer.innerHTML = pageData.content.innerHTML;
+                await this.loadPageScripts(url, pageData.scripts);
+                this.executeInlineScripts(pageData.inlineScripts);
+                if (isAdminPage) this.applyInlineStyles(pageData.inlineStyles);
+                await this.executeContentScripts(mainContainer);
+                this.reinitializeComponents();
+                if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'instant' });
+                if (!isAdminPage) await this.waitForNextPaint();
+            } finally {
+                if (!isAdminPage) {
+                    mainContainer.style.visibility = previousVisibility;
+                    mainContainer.style.opacity = previousOpacity;
+                    mainContainer.style.transition = previousTransition;
                 }
             }
 
@@ -814,6 +813,11 @@ if (typeof window.DynamicLoader !== 'undefined') {
         async loadPageStyles(url, styles) {
             const path = new URL(url, window.location.origin).pathname;
 
+            if (!path.startsWith('/admin')) {
+                await this.syncPublicStyles(styles);
+                return;
+            }
+
             // Reset all page-specific styles to print media (disabled)
             const faqCSS = document.getElementById('faq-css');
             const contactCSS = document.getElementById('contact-css');
@@ -956,6 +960,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         applyInlineStyles(inlineStyles) {
+            this.initialPageStyles.forEach(style => style.remove());
+            this.initialPageStyles = [];
             // Remove previous inline styles added dynamically
             document.querySelectorAll('style[data-dynamic-style="true"]').forEach(s => s.remove());
 
@@ -970,8 +976,49 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     style.setAttribute(attr.name, attr.value);
                 });
 
-                document.head.appendChild(style);
+                const anchor = document.querySelector('link[href*="/css/mobile-responsive.css"]');
+                document.head.insertBefore(style, anchor);
             });
+        }
+
+        async syncPublicStyles(styles) {
+            const desired = new Map(styles.filter(s => s.href).map(s => [new URL(s.href, location.origin).href, s]));
+            const managed = [...new Set([...this.initialPublicLinks, ...document.querySelectorAll('link[data-dynamic-page-style="true"]')])];
+            for (const link of managed) if (link.isConnected && !desired.has(link.href)) link.remove();
+            const anchor = document.querySelector('link[href*="/css/dark-mode.css"]') || document.querySelector('link[href*="/css/mobile-responsive.css"]');
+            const existing = new Map(Array.from(document.querySelectorAll('link[rel="stylesheet"][href]')).map(link => [link.href, link]));
+            const pending = [];
+            for (const [href, source] of desired) {
+                let link = existing.get(href);
+                const created = !link;
+                if (created) {
+                    link = document.createElement('link');
+                    for (const attr of source.attributes) link.setAttribute(attr.name, attr.value);
+                    link.href = href;
+                    link.dataset.dynamicPageStyle = 'true';
+                }
+                link.media = source.media || 'all';
+                if (link.sheet) continue;
+                const local = new URL(href).origin === location.origin;
+                const ready = new Promise((resolve, reject) => {
+                    let timer;
+                    const done = (ok) => {
+                        clearTimeout(timer);
+                        link.removeEventListener('load', onLoad);
+                        link.removeEventListener('error', onError);
+                        if (ok || !local) resolve();
+                        else reject(new Error('Page stylesheet unavailable: ' + href));
+                    };
+                    const onLoad = () => done(true);
+                    const onError = () => done(false);
+                    link.addEventListener('load', onLoad, {once:true});
+                    link.addEventListener('error', onError, {once:true});
+                    timer = setTimeout(() => done(Boolean(link.sheet)), local ? 8000 : 1500);
+                });
+                if (created) document.head.insertBefore(link, anchor);
+                pending.push(ready);
+            }
+            await Promise.all(pending);
         }
 
         async syncDynamicStyles(styles) {
@@ -1062,27 +1109,23 @@ if (typeof window.DynamicLoader !== 'undefined') {
             });
         }
 
-        executeContentScripts(container) {
-            // Execute scripts that are inside the loaded HTML content
-            const scripts = container.querySelectorAll('script');
-            scripts.forEach(oldScript => {
+        async executeContentScripts(container) {
+            for (const oldScript of container.querySelectorAll('script')) {
+                const type = (oldScript.getAttribute('type') || '').toLowerCase();
+                if (type && !['text/javascript','application/javascript','module'].includes(type)) continue;
                 const newScript = document.createElement('script');
-
-                // Copy script content
+                for (const attr of oldScript.attributes) newScript.setAttribute(attr.name, attr.value);
                 if (oldScript.src) {
-                    newScript.src = oldScript.src;
+                    newScript.async = false;
+                    await new Promise(resolve => {
+                        newScript.onload = newScript.onerror = resolve;
+                        oldScript.replaceWith(newScript);
+                    });
                 } else {
                     newScript.textContent = oldScript.textContent;
+                    oldScript.replaceWith(newScript);
                 }
-
-                // Copy all attributes
-                Array.from(oldScript.attributes).forEach(attr => {
-                    newScript.setAttribute(attr.name, attr.value);
-                });
-
-                // Replace old script with new one to force execution
-                oldScript.parentNode.replaceChild(newScript, oldScript);
-            });
+            }
         }
 
         initializeFAQ() {

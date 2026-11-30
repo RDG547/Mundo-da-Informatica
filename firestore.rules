@@ -12,6 +12,7 @@ service cloud.firestore {
 
     function isSiteUser() {
       return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'custom'
         && request.auth.token.site_user_id is string
         && request.auth.uid == 'site_user_' + request.auth.token.site_user_id;
     }

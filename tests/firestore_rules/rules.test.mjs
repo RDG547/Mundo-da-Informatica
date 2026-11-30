@@ -17,6 +17,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
 });
 
 const site = (id, role = 'user') => env.authenticatedContext('site_user_' + id, { site_user_id: String(id), site_role: role }).firestore();
+const googleWithClaims = env.authenticatedContext('site_user_7', { site_user_id: '7', site_role: 'admin', firebase: { sign_in_provider: 'google.com' } }).firestore();
 const user7 = site(7);
 const admin = site(1, 'admin');
 const editor = site(2, 'editor');
@@ -41,6 +42,7 @@ const checks = [
   ['editor NÃO lista chamados (igual ao servidor)', assertFails(getDocs(tickets(editor)))],
   ['conta só-Google NÃO lê nada', assertFails(getDoc(doc(googleOnly, 'chat_rooms/todos')))],
   ['claims forjadas com uid errado NÃO leem', assertFails(getDoc(doc(forged, 'chat_rooms/support_user_9')))],
+  ['login Google com claims copiadas NÃO lê', assertFails(getDoc(doc(googleWithClaims, 'chat_rooms/todos')))],
   ['anônimo NÃO lê', assertFails(getDoc(doc(anon, 'chat_rooms/todos')))],
   ['outras coleções fechadas', assertFails(getDoc(doc(admin, 'users/u1')))],
 ];

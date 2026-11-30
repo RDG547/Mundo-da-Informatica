@@ -273,3 +273,17 @@ button:focus:active,
     outline: 2px solid var(--primary-color, #3a86ff) !important;
     outline-offset: 2px !important;
 }
+
+/* Password visibility controls must never inherit the global pressed transform. */
+#loginForm .password-toggle, #registerForm .password-toggle,
+#loginForm .password-toggle:hover, #registerForm .password-toggle:hover,
+#loginForm .password-toggle:active, #registerForm .password-toggle:active,
+#loginForm .password-toggle:focus, #registerForm .password-toggle:focus {
+    transform: translateY(-50%) !important;
+    transition: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+}
+#loginForm .password-toggle i, #registerForm .password-toggle i {
+    transform: none !important; transition: none !important; animation: none !important;
+}

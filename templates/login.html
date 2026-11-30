@@ -625,9 +625,9 @@
                         <div class="input-with-icon">
                             <i class="fas fa-lock"></i>
                             <input type="password" id="password" name="password" required>
-                            <span class="password-toggle" data-target="password" style="cursor: pointer;">
-                                <i class="fas fa-eye"></i>
-                            </span>
+                            <button type="button" class="password-toggle" data-target="password" aria-controls="password" aria-label="Mostrar senha" aria-pressed="false">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
                         </div>
                         <div class="input-feedback"></div>
                     </div>
@@ -1006,6 +1006,17 @@
         transform: none;
         box-shadow: none;
     }
+
+    /* Separate the eye from editable text, including while the password is visible. */
+    .login-form #password { padding-right: 3.75rem !important; box-sizing: border-box; }
+    .login-form .password-toggle {
+        position:absolute; right:4px; left:auto; top:50%; transform:translateY(-50%);
+        display:grid; place-items:center; width:44px; height:44px;
+        padding:0; margin:0; border:0; border-radius:8px; background:transparent;
+        color:var(--gray-color); cursor:pointer; z-index:2;
+    }
+    .login-form .password-toggle i { position:static; inset:auto; transform:none; pointer-events:none; }
+    .login-form .password-toggle:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
 </style>
 
 {% endblock %}

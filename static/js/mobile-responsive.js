@@ -10,6 +10,14 @@
     let returnFocus = null;
     const nav = () => document.getElementById('primary-navigation');
     const navButton = () => document.querySelector('.mobile-menu-toggle');
+    function sizeNav() {
+        const header = document.querySelector('body > header');
+        if (!header || !navMedia.matches) return;
+        const top = Math.max(0, Math.ceil(header.getBoundingClientRect().bottom));
+        document.documentElement.style.setProperty('--mdi-nav-top', top + 'px');
+    }
+    window.addEventListener('resize', sizeNav, {passive:true});
+    window.visualViewport?.addEventListener('resize', sizeNav, {passive:true});
     function syncNav(open) {
         const menu = nav();
         if (!menu) return;
@@ -20,6 +28,13 @@
         icon?.classList.toggle('fa-bars', !open);
         icon?.classList.toggle('fa-times', open);
         document.documentElement.classList.toggle('mdi-nav-open', open && navMedia.matches);
+        if (open) {
+            sizeNav();
+            menu.scrollTop = 0;
+            requestAnimationFrame(sizeNav);
+        } else {
+            document.documentElement.style.removeProperty('--mdi-nav-top');
+        }
         if (!open) {
             menu.querySelectorAll('.dropdown.active,.dropdown-submenu.active').forEach(el => el.classList.remove('active'));
             menu.querySelectorAll('[aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded','false'));

@@ -109,3 +109,34 @@
     .floating-chat-panel.open { z-index:35000; }
     html.mdi-nav-open .floating-chat-panel.open { z-index:1300; }
 }
+
+/* Fixed mobile drawer must not inherit a backdrop-filter containing block. */
+@media (max-width:1100px) {
+    html.mdi-nav-open body:not(.admin-page) { overflow:hidden; }
+    html.mdi-nav-open body > header,
+    html.mdi-nav-open body > header .navbar,
+    html.mdi-nav-open body > header .navbar > .container {
+        backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;
+        filter:none!important;
+        transform:none!important;
+        perspective:none!important;
+        contain:none!important;
+        will-change:auto!important;
+    }
+    html.mdi-nav-open body > header { transition:none!important; }
+    .navbar #primary-navigation {
+        position:fixed!important;
+        top:var(--mdi-nav-top,70px)!important;
+        bottom:auto!important;
+        height:calc(100vh - var(--mdi-nav-top,70px))!important;
+        height:calc(100dvh - var(--mdi-nav-top,70px))!important;
+        max-height:calc(100vh - var(--mdi-nav-top,70px))!important;
+        max-height:calc(100dvh - var(--mdi-nav-top,70px))!important;
+        box-sizing:border-box;
+        display:flex;
+        margin:0!important;
+        flex-shrink:0;
+    }
+    html.mdi-nav-open .navbar #primary-navigation.active { left:0!important; visibility:visible!important; }
+}

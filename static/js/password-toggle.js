@@ -33,19 +33,22 @@
             return;
         }
 
+        const button = container.querySelector('.password-toggle');
         // Alternar tipo do campo
         if (passwordField.type === 'password') {
             passwordField.type = 'text';
             passwordField.classList.add('has-toggle');
             toggleIcon.classList.remove('fa-eye');
             toggleIcon.classList.add('fa-eye-slash');
-            console.log('👁️ Senha visível');
+            button?.setAttribute('aria-pressed', 'true');
+            button?.setAttribute('aria-label', 'Ocultar senha');
         } else {
             passwordField.type = 'password';
             passwordField.classList.remove('has-toggle');
             toggleIcon.classList.remove('fa-eye-slash');
             toggleIcon.classList.add('fa-eye');
-            console.log('🔒 Senha oculta');
+            button?.setAttribute('aria-pressed', 'false');
+            button?.setAttribute('aria-label', 'Mostrar senha');
         }
     }
 

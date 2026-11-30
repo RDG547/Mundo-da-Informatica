@@ -18,7 +18,7 @@
     }
     window.addEventListener('resize', sizeNav, {passive:true});
     window.visualViewport?.addEventListener('resize', sizeNav, {passive:true});
-    function syncNav(open) {
+    function syncNav(open, resetScroll = true) {
         const menu = nav();
         if (!menu) return;
         menu.classList.toggle('active', open);
@@ -30,7 +30,7 @@
         document.documentElement.classList.toggle('mdi-nav-open', open && navMedia.matches);
         if (open) {
             sizeNav();
-            menu.scrollTop = 0;
+            if (resetScroll) menu.scrollTop = 0;
             requestAnimationFrame(sizeNav);
         } else {
             document.documentElement.style.removeProperty('--mdi-nav-top');
@@ -143,9 +143,12 @@
         prepare();
         if (navMedia.matches) {
             const open = document.documentElement.classList.contains('mdi-nav-open');
-            syncNav(open);
+            syncNav(open, false);
         }
-        if (adminMedia.matches) syncAdmin(document.documentElement.classList.contains('mdi-admin-open'));
+        if (adminMedia.matches) {
+            const sidebar = document.getElementById('adminSidebar');
+            if (sidebar) sidebar.inert = !document.documentElement.classList.contains('mdi-admin-open');
+        }
     };
     document.addEventListener('pageLoaded', refresh);
     document.addEventListener('adminPageLoaded', refresh);

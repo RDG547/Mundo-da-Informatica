@@ -191,30 +191,17 @@
                                 </div>
                                 <p>Organizamos nosso conteúdo em categorias principais para facilitar a navegação e busca por conteúdo relevante.</p>
                                 <div class="categories-grid">
-                                    <a href="{{ url_for('category', category='BIOS') }}" class="category-item">
-                                        <i class="fas fa-microchip"></i>
-                                        <span>BIOS</span>
+                                    {% for faq_category in faq_categories or [] %}
+                                    <a href="{{ url_for('category', category=category_public_url_value(faq_category)) }}" class="category-item">
+                                        <i class="{{ faq_category.icon or 'fas fa-folder' }}"></i>
+                                        <span>{{ faq_category.name }}</span>
                                     </a>
-                                    <a href="{{ url_for('category', category='Esquemas') }}" class="category-item">
-                                        <i class="fas fa-project-diagram"></i>
-                                        <span>Esquemas</span>
+                                    {% else %}
+                                    <a href="{{ url_for('all_categories') }}" class="category-item">
+                                        <i class="fas fa-folder"></i>
+                                        <span>Todas as categorias</span>
                                     </a>
-                                    <a href="{{ url_for('category', category='Drivers') }}" class="category-item">
-                                        <i class="fas fa-cog"></i>
-                                        <span>Drivers</span>
-                                    </a>
-                                    <a href="{{ url_for('category', category='Softwares') }}" class="category-item">
-                                        <i class="fas fa-desktop"></i>
-                                        <span>Softwares</span>
-                                    </a>
-                                    <a href="{{ url_for('category', category='Impressoras') }}" class="category-item">
-                                        <i class="fas fa-print"></i>
-                                        <span>Impressoras</span>
-                                    </a>
-                                    <a href="{{ url_for('category', category='Cursos') }}" class="category-item">
-                                        <i class="fas fa-graduation-cap"></i>
-                                        <span>Cursos</span>
-                                    </a>
+                                    {% endfor %}
                                 </div>
                                 <div class="answer-actions">
                                     <button class="answer-helpful" onclick="markHelpful(this)">

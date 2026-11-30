@@ -8518,7 +8518,16 @@ def handle_subscription_cancelled(subscription):
 
 @app.route('/faq')
 def faq():
-    return render_template('faq.html', title='Perguntas Frequentes')
+    # Links de categoria vêm do banco, já no formato canônico (slug minúsculo),
+    # para não gerar links internos com redirecionamento 301 nem 404.
+    populated_categories, _ = get_public_categories_partition()
+    for cat in populated_categories:
+        apply_default_category_data(cat)
+    return render_template(
+        'faq.html',
+        title='Perguntas Frequentes',
+        faq_categories=populated_categories,
+    )
 
 
 @app.route('/debug/check-limits')

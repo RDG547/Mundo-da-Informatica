@@ -96,6 +96,32 @@ def test_public_seo_uses_canonical_urls_and_indexing_directives(client):
     assert wrong_post_category.headers['Location'].endswith('/bios-tecnica/bios-canonica')
 
 
+def test_faq_category_links_point_to_canonical_urls(client):
+    with app.app_context():
+        category = Category(name="BIOS", slug="bios", is_active=True, is_visible=True)
+        hidden = Category(name="Drivers", slug="drivers", is_active=True, is_visible=False)
+        post = Post(
+            title="BIOS FAQ",
+            content="Conteúdo técnico.",
+            download_link="https://example.test/bios.bin",
+            category_rel=category,
+            category_str=category.name,
+            slug="bios-faq",
+            is_active=True,
+        )
+        db.session.add_all([category, hidden, post])
+        db.session.commit()
+
+    body = client.get("/faq").get_data(as_text=True)
+    assert 'href="/categoria/bios"' in body
+    assert 'href="/categoria/BIOS"' not in body
+    assert '/categoria/drivers' not in body
+    assert '/categoria/Cursos' not in body
+
+    linked = client.get("/categoria/bios")
+    assert linked.status_code == 200
+
+
 def test_post_detail_uses_one_standard_notice_and_unframed_multi_downloads(client):
     with app.app_context():
         category = Category(name="BIOS", slug="bios", is_active=True, is_visible=True)

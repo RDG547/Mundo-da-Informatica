@@ -70,6 +70,10 @@ def normalize_plan(plan: Any) -> str:
 
 def get_plan_entitlements(plan: Any) -> dict[str, Any]:
     """Retorna uma cópia para impedir mutações acidentais da matriz oficial."""
+    if getattr(plan, "role", None) == "admin":
+        entitlements = deepcopy(PLAN_ENTITLEMENTS["vip"])
+        entitlements.update(label="Administrador", device_limit=None)
+        return entitlements
     return deepcopy(PLAN_ENTITLEMENTS[normalize_plan(plan)])
 
 
@@ -85,8 +89,8 @@ def get_download_limit(plan: Any) -> int | None:
     return get_plan_entitlements(plan)["download_limit"]
 
 
-def get_device_limit(plan: Any) -> int:
-    return int(get_plan_entitlements(plan)["device_limit"])
+def get_device_limit(plan: Any) -> int | None:
+    return get_plan_entitlements(plan)["device_limit"]
 
 
 def get_support_level(plan: Any) -> str:

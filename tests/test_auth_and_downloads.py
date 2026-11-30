@@ -133,9 +133,9 @@ def test_admin_requests_access_allowed(client):
     assert client.get("/admin/solicitacoes").status_code == 200
 
 
-def test_admin_role_does_not_bypass_free_plan_entitlements(client, monkeypatch):
+def test_regular_user_respects_free_plan_entitlements(client, monkeypatch):
     post_id = create_multi_file_post()
-    admin_id = create_user("admin_free_limits", role="admin", plan="free")
+    admin_id = create_user("regular_free_limits", role="user", plan="free")
     login_session(client, admin_id)
 
     first = client.get(f"/download/{post_id}?file=0")
@@ -184,8 +184,8 @@ def test_admin_role_does_not_bypass_free_plan_entitlements(client, monkeypatch):
         assert permissions["support_write"] is True
 
 
-def test_admin_role_does_not_bypass_premium_plan_limits():
-    admin_id = create_user("admin_premium_limits", role="admin", plan="premium")
+def test_regular_user_respects_premium_plan_limits():
+    admin_id = create_user("regular_premium_limits", role="user", plan="premium")
     with app.app_context():
         user = db.session.get(User, admin_id)
         user.weekly_downloads = 15
@@ -199,8 +199,8 @@ def test_admin_role_does_not_bypass_premium_plan_limits():
         assert _get_chat_permissions_for_user(user)["public_write"] is False
 
 
-def test_admin_role_respects_free_favorite_limit():
-    admin_id = create_user("admin_favorite_limits", role="admin", plan="free")
+def test_regular_user_respects_free_favorite_limit():
+    admin_id = create_user("regular_favorite_limits", role="user", plan="free")
     with app.app_context():
         for index in range(10):
             post = Post(
@@ -498,3 +498,24 @@ def test_free_comment_daily_limit_is_enforced(client):
     )
     assert limited.status_code == 403
     assert "3 comentários" in limited.get_json()["message"]
+
+
+def test_admin_role_bypasses_commercial_limits(client):
+    post_id = create_multi_file_post()
+    admin_id = create_user("admin_full_access", role="admin", plan="free")
+    login_session(client, admin_id)
+    for _ in range(3):
+        assert client.get(f"/download/{post_id}?file=0").status_code == 302
+    for index in range(4):
+        response = client.post(f"/post/{post_id}/comments", json={"content": f"Comentário {index}"})
+        assert response.status_code == 201
+    with app.app_context():
+        user = db.session.get(User, admin_id)
+        user.active_sessions = 100
+        db.session.commit()
+        assert check_user_download_limit(user)[0] is True
+        assert check_download_history_access(user) == (True, None)
+        assert check_device_limit(user)[0] is True
+        assert can_request_specific_content(user) is True
+        assert _get_chat_permissions_for_user(user)["public_write"] is True
+        assert user.plan == "free"

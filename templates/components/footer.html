@@ -99,7 +99,7 @@
                         <li><a href="{{ url_for('home') }}"><i class="fas fa-home"></i> Início</a></li>
                         <li><a href="{{ url_for('all_categories') }}"><i class="fas fa-folder"></i> Categorias</a></li>
                         <li><a href="{{ url_for('plans') }}"><i class="fas fa-crown"></i> Planos</a></li>
-                        {% if current_user.is_authenticated and current_user.plan == 'vip' %}
+                        {% if current_user.is_authenticated and (current_user.role == 'admin' or current_user.plan == 'vip') %}
                         <li><a href="{{ url_for('vip_area') }}"><i class="fas fa-gem"></i> Área VIP</a></li>
                         {% endif %}
                     </ul>

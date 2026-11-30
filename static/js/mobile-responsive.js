@@ -137,7 +137,16 @@
     });
     navMedia.addEventListener('change', () => syncNav(false));
     adminMedia.addEventListener('change', () => syncAdmin(false));
-    const refresh = () => { if(navMedia.matches) syncNav(false); if(adminMedia.matches) syncAdmin(false); prepare(); };
+    // A dynamic navigation may finish after the user has already reopened the menu.
+    // Synchronize the current state rather than closing a newer user interaction.
+    const refresh = () => {
+        prepare();
+        if (navMedia.matches) {
+            const open = document.documentElement.classList.contains('mdi-nav-open');
+            syncNav(open);
+        }
+        if (adminMedia.matches) syncAdmin(document.documentElement.classList.contains('mdi-admin-open'));
+    };
     document.addEventListener('pageLoaded', refresh);
     document.addEventListener('adminPageLoaded', refresh);
     window.addEventListener('pageshow', refresh);

@@ -33,7 +33,7 @@
         {% set post_kind = post.file_type or (post.category_rel.name if post.category_rel else post.category_str) or 'recurso técnico' %}
         {% set post_target = post.model or post.title %}
         {% set page_title = post.seo_title or (post_kind ~ ' ' ~ post_target ~ (' ' ~ post.board_code if post.board_code else '') ~ ' | ' ~ site_name) %}
-        {% set page_description = post.seo_description or ('Consulte ' ~ post_kind ~ ' para ' ~ post_target ~ (', placa ' ~ post.board_code if post.board_code else '') ~ '. Veja informações técnicas, compatibilidade e arquivos disponíveis.') %}
+        {% set page_description = post.seo_description or ('Consulte ' ~ post_kind ~ ' para ' ~ post_target ~ (', placa ' ~ post.board_code if post.board_code else '') ~ '. Veja informações técnicas, compatibilidade e arquivos disponíveis para download no ' ~ site_name ~ '.') %}
     {% elif board is defined and board %}
         {% set board_label = [board.board_code, board.manufacturer, board.device_model]|select|join(' ') %}
         {% set page_title = board_label ~ ' | Placa técnica | ' ~ site_name %}
@@ -51,10 +51,14 @@
     {% if request.endpoint in ['home', 'category', 'subcategory', 'posts', 'datasheet_library'] and (request.args.get('page', '1')|int(1)) > 1 %}
         {% set page_title = page_title ~ ' — Página ' ~ (request.args.get('page', '1')|int(1)) %}
     {% endif %}
+    {% set title_suffix = ' | ' ~ site_name %}
+    {% if page_title|length > 60 and page_title.endswith(title_suffix) %}
+        {% set page_title = page_title[:(page_title|length - title_suffix|length)] %}
+    {% endif %}
     <title>{{ page_title }}</title>
 
     <!-- Meta Tags -->
-    <meta name="description" content="{{ page_description|striptags|truncate(180, True) }}">
+    <meta name="description" content="{{ page_description|striptags|truncate(160, True) }}">
     <meta name="robots" content="{{ robots_directive }}">
     <meta name="author" content="{{ site_configs.get('site_name', 'Mundo da Informática') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -65,10 +69,14 @@
     <meta property="og:type" content="article">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description|striptags|truncate(180, True) }}">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta property="og:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description|striptags|truncate(180, True) }}">
+    <meta name="twitter:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta name="twitter:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
     {% elif post is defined and post %}
     {% set social_category = post.category_rel.name if post.category_rel else (post.category_str or 'Geral') %}
     {% set social_title = '[' ~ social_category ~ '] ' ~ post.title %}
@@ -76,20 +84,24 @@
     <meta property="og:type" content="article">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description|striptags|truncate(180, True) }}">
+    <meta property="og:description" content="{{ page_description|striptags|truncate(160, True) }}">
     <meta property="og:image" content="{% if social_image.startswith('http') %}{{ social_image }}{% else %}{{ public_base_url }}{{ social_image }}{% endif %}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description|striptags|truncate(180, True) }}">
+    <meta name="twitter:description" content="{{ page_description|striptags|truncate(160, True) }}">
     <meta name="twitter:image" content="{% if social_image.startswith('http') %}{{ social_image }}{% else %}{{ public_base_url }}{{ social_image }}{% endif %}">
     {% else %}
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description|striptags|truncate(180, True) }}">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta property="og:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description|striptags|truncate(180, True) }}">
+    <meta name="twitter:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta name="twitter:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
     {% endif %}
 
     {% if request.endpoint == 'home' %}

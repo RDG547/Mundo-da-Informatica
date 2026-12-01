@@ -439,3 +439,45 @@ def test_admin_has_unlimited_entitlements_without_paid_subscription(client):
     assert regular["devices"]["limit"] == 1
     assert not regular["vip_area"]
     assert client.get("/area-vip").status_code == 302
+
+
+def test_seo_sitemap_titles_and_social_image(client):
+    from app import Subcategory
+
+    with app.app_context():
+        category = Category(name="BIOS", slug="bios", is_active=True, is_visible=True)
+        db.session.add(category)
+        db.session.flush()
+        sub = Subcategory(category_id=category.id, name="BIOS Notebook", slug="bios-notebook", is_active=True, is_visible=True)
+        empty_sub = Subcategory(category_id=category.id, name="BIOS Servidor", slug="bios-servidor", is_active=True, is_visible=True)
+        db.session.add_all([sub, empty_sub])
+        db.session.flush()
+        post = Post(
+            title="Acer Aspire E1-510 (Z5WE3 LA-A621P - Rev 1.0) [W25Q64F]",
+            content="Conteúdo técnico.",
+            download_link="https://example.test/bios.bin",
+            category_rel=category,
+            category_str=category.name,
+            subcategory_id=sub.id,
+            slug="acer-aspire-e1-510",
+            is_active=True,
+        )
+        db.session.add(post)
+        db.session.commit()
+        with app.test_request_context():
+            post_path = app_module._post_public_path(post)
+
+    sitemap = client.get("/sitemap.xml").get_data(as_text=True)
+    assert "/subcategoria/bios-notebook</loc>" in sitemap
+    assert "/subcategoria/bios-servidor" not in sitemap
+    assert "/solicitacoes</loc>" in sitemap
+
+    post_body = client.get(post_path).get_data(as_text=True)
+    title = post_body.split("<title>", 1)[1].split("</title>", 1)[0]
+    assert "| Mundo da Informática" not in title
+    description = post_body.split('<meta name="description" content="', 1)[1].split('"', 1)[0]
+    assert len(description) <= 163
+
+    home = client.get("/").get_data(as_text=True)
+    assert 'property="og:image"' in home and "/static/images/og-default.png" in home
+    assert 'name="twitter:card" content="summary_large_image"' in home

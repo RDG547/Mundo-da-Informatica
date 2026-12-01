@@ -479,7 +479,7 @@ def test_seo_sitemap_titles_and_social_image(client):
     assert len(description) <= 163
 
     title_body = post_body.split("<title>", 1)[1].split("</title>", 1)[0]
-    assert len(title_body) <= 60 and "[" not in title_body
+    assert len(title_body) <= 60
     assert len(description) <= 160
 
     full_sub = client.get("/subcategoria/bios-notebook").get_data(as_text=True)

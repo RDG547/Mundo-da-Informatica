@@ -5870,22 +5870,23 @@ SEO_PUBLIC_STATIC_PAGES = (
     ('/faq', 'monthly', '0.6'),
     ('/contato', 'monthly', '0.5'),
     ('/planos', 'monthly', '0.5'),
+    ('/solicitacoes', 'monthly', '0.5'),
     ('/termos-de-uso', 'yearly', '0.3'),
     ('/politica-de-privacidade', 'yearly', '0.3'),
 )
 
 SEO_PAGE_DESCRIPTIONS = {
-    'home': 'Encontre BIOS, EC, BoardView, esquemas, drivers, softwares e outros recursos técnicos organizados por modelo e código da placa.',
-    'all_categories': 'Explore todas as categorias e subcategorias do acervo técnico do Mundo da Informática.',
-    'posts': 'Consulte os recursos técnicos publicados, com busca por modelo, placa, categoria e tipo de arquivo.',
-    'datasheet_library': 'Pesquise datasheets de componentes eletrônicos, circuitos integrados e semicondutores.',
-    'about': 'Conheça o Mundo da Informática e a plataforma de recursos para profissionais de manutenção eletrônica.',
-    'faq': 'Tire dúvidas sobre downloads, contas, planos, categorias e suporte no Mundo da Informática.',
-    'contact': 'Fale com a equipe do Mundo da Informática por nossos canais oficiais de atendimento e suporte.',
-    'plans': 'Compare os planos Grátis, Premium e VIP e escolha os recursos adequados à sua rotina técnica.',
-    'content_requests': 'Sugira novos recursos técnicos ou envie uma solicitação de busca prioritária VIP.',
-    'terms_of_service': 'Consulte os termos de uso da plataforma Mundo da Informática.',
-    'privacy_policy': 'Consulte como o Mundo da Informática protege e utiliza seus dados pessoais.',
+    'home': 'Encontre BIOS, EC, BoardView, esquemas, drivers e softwares para notebooks, desktops e impressoras, organizados por modelo e código da placa.',
+    'all_categories': 'Explore todas as categorias e subcategorias do acervo técnico do Mundo da Informática: BIOS, esquemas elétricos, softwares e recursos para impressoras.',
+    'posts': 'Consulte todos os recursos técnicos publicados no Mundo da Informática, com busca por modelo, código da placa, categoria e tipo de arquivo.',
+    'datasheet_library': 'Pesquise datasheets de componentes eletrônicos, circuitos integrados e semicondutores, com fabricante, encapsulamento e documentos técnicos revisados.',
+    'about': 'Conheça o Mundo da Informática, a plataforma de BIOS, esquemas, BoardView e recursos técnicos feita para profissionais de manutenção eletrônica.',
+    'faq': 'Tire dúvidas sobre downloads, contas, planos Grátis, Premium e VIP, categorias de arquivos e suporte técnico no Mundo da Informática.',
+    'contact': 'Fale com a equipe do Mundo da Informática pelos canais oficiais de atendimento: dúvidas sobre arquivos, contas, planos, pagamentos e suporte técnico.',
+    'plans': 'Compare os planos Grátis, Premium e VIP do Mundo da Informática e escolha os limites de download e recursos adequados à sua rotina de manutenção.',
+    'content_requests': 'Sugira novos arquivos e recursos técnicos para o acervo do Mundo da Informática ou envie uma solicitação de busca prioritária exclusiva do plano VIP.',
+    'terms_of_service': 'Consulte os termos de uso do Mundo da Informática: regras de acesso, contas, planos, downloads, pagamentos e responsabilidades de cada parte.',
+    'privacy_policy': 'Saiba como o Mundo da Informática coleta, usa, guarda e protege seus dados pessoais, e como exercer seus direitos de acordo com a LGPD.',
 }
 
 SEO_PAGINATED_ENDPOINTS = {'home', 'category', 'subcategory', 'posts', 'datasheet_library'}
@@ -6003,10 +6004,25 @@ def _seo_page_description_for_request() -> str:
     endpoint = request.endpoint or ''
     if endpoint == 'category':
         category_label = request.view_args.get('category', '') if request.view_args else ''
-        return f'Consulte arquivos e recursos técnicos da categoria {category_label}, organizados por modelo e compatibilidade.'
+        try:
+            _record, _filter, category_label = get_category_query_filter(category_label)
+        except Exception:
+            pass
+        return (
+            f'Arquivos e recursos técnicos da categoria {category_label} no Mundo da Informática, '
+            'organizados por modelo, código da placa e compatibilidade.'
+        )
     if endpoint == 'subcategory':
         subcategory_label = request.view_args.get('subcategory', '') if request.view_args else ''
-        return f'Consulte recursos técnicos de {subcategory_label.replace("-", " ")}, com informações de modelo e compatibilidade.'
+        try:
+            record = Subcategory.query.filter_by(slug=subcategory_label).first()
+            subcategory_label = record.name if record else format_subcategory_label(subcategory_label)
+        except Exception:
+            subcategory_label = subcategory_label.replace('-', ' ')
+        return (
+            f'Recursos técnicos de {subcategory_label} no Mundo da Informática, '
+            'organizados por modelo, código da placa e compatibilidade.'
+        )
     return SEO_PAGE_DESCRIPTIONS.get(endpoint, '')
 
 
@@ -6136,6 +6152,24 @@ def _build_sitemap_entries() -> list[dict[str, str]]:
             changefreq='weekly',
             priority='0.7',
         )
+
+    # Subcategorias cadastradas (públicas e com conteúdo), inclusive as ligadas só pela relação.
+    def _walk_subcategory_nodes(nodes):
+        for node in nodes or []:
+            yield node
+            yield from _walk_subcategory_nodes(node.get('children'))
+
+    for category_item in categories:
+        for node in _walk_subcategory_nodes(get_subcategory_tree(category_item.id, public_only=True)):
+            if not node.get('slug') or not node.get('total_post_count'):
+                continue
+            _add_sitemap_entry(
+                entries,
+                seen_urls,
+                url_for('subcategory', subcategory=node['slug']),
+                changefreq='weekly',
+                priority='0.7',
+            )
 
     active_posts = Post.query.filter_by(is_active=True).order_by(Post.date_posted.desc()).all()
     for post_item in active_posts:

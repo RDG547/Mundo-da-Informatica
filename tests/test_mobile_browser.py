@@ -235,3 +235,34 @@ def test_auth_navigation_preserves_document_and_eye_position(browser_page,catalo
     page.locator('#loginForm #password').fill('another-test')
     page.locator('#loginForm .password-toggle').tap()
     expect(page.locator('#loginForm #password')).to_have_attribute('type', 'text')
+
+
+def test_menu_reopened_while_navigation_finishes(browser_page,catalog):
+    page = browser_page
+    ready(page, '/')
+    page.evaluate("""() => {
+        const loader = window.dynamicLoader;
+        const original = loader.updatePage.bind(loader);
+        window.__releaseMobileNavigation = null;
+        loader.updatePage = async (...args) => {
+            await new Promise(resolve => { window.__releaseMobileNavigation = resolve; });
+            return original(...args);
+        };
+    }""")
+    menu = page.locator('.mobile-menu-toggle')
+    menu.tap()
+    page.locator('[data-nav-group="categories"]').tap()
+    page.locator('#primary-navigation .dropdown-item-main').filter(has_text='Esquemas').tap()
+    page.wait_for_function("() => typeof window.__releaseMobileNavigation === 'function'")
+    expect(menu).to_have_attribute('aria-expanded','false')
+    page.set_viewport_size({'width':1024,'height':768})
+    menu.tap()
+    expect(menu).to_have_attribute('aria-expanded','true')
+    page.locator('[data-nav-group="categories"]').tap()
+    page.evaluate("window.__releaseMobileNavigation()")
+    page.wait_for_function("() => window.dynamicLoader.isLoading === false")
+    expect(menu).to_have_attribute('aria-expanded','true')
+    expect(page.locator('[data-nav-group="categories"]')).to_have_attribute('aria-expanded','true')
+    expect(page.locator('#primary-navigation .dropdown.active > .dropdown-menu')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(menu).to_have_attribute('aria-expanded','false')

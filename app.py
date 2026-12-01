@@ -1,4 +1,4 @@
-from flask import Flask, Response, abort, render_template, redirect, url_for, request, jsonify, flash, send_file, session as flask_session
+from flask import Flask, Response, abort, render_template, redirect, url_for, request, jsonify, flash, send_file, session as flask_session, g
 from flask.typing import ResponseReturnValue
 from flask_sqlalchemy import SQLAlchemy
 from flask_assets import Environment
@@ -6027,6 +6027,9 @@ def _seo_page_description_for_request() -> str:
 
 
 def _robots_directive_for_request() -> str:
+    override = getattr(g, 'seo_robots_override', None)
+    if override:
+        return override
     endpoint = request.endpoint or ''
     path = request.path
     if endpoint == 'search':
@@ -6334,6 +6337,8 @@ def category(category):
                 redirect_args['page'] = page
             return redirect(url_for('category', **redirect_args), code=301)
     posts = Post.query.filter(category_filter, Post.is_active == True).order_by(Post.date_posted.desc()).paginate(page=page, per_page=8)
+    if posts.total == 0:
+        g.seo_robots_override = 'noindex,follow'  # página sem conteúdo não deve ser indexada
 
     subcategory_tree = get_subcategory_tree(category_record.id, public_only=True) if category_record else []
     subcategories = [node['slug'] for node in subcategory_tree]
@@ -6380,6 +6385,9 @@ def subcategory(subcategory):
         category_record = None
         first_post = posts.items[0] if posts.items else None
         parent_category = first_post.category_str if first_post and first_post.category_str else ''
+
+    if posts.total == 0:
+        g.seo_robots_override = 'noindex,follow'  # página sem conteúdo não deve ser indexada
 
     if not parent_category:
         prefix_map = {

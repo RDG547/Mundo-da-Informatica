@@ -478,6 +478,15 @@ def test_seo_sitemap_titles_and_social_image(client):
     description = post_body.split('<meta name="description" content="', 1)[1].split('"', 1)[0]
     assert len(description) <= 163
 
+    title_body = post_body.split("<title>", 1)[1].split("</title>", 1)[0]
+    assert len(title_body) <= 60
+    assert len(description) <= 160
+
+    full_sub = client.get("/subcategoria/bios-notebook").get_data(as_text=True)
+    assert 'name="robots" content="index,follow' in full_sub
+    empty_sub_body = client.get("/subcategoria/bios-servidor").get_data(as_text=True)
+    assert 'name="robots" content="noindex,follow"' in empty_sub_body
+
     home = client.get("/").get_data(as_text=True)
     assert 'property="og:image"' in home and "/static/images/og-default.png" in home
     assert 'name="twitter:card" content="summary_large_image"' in home

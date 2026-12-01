@@ -55,10 +55,13 @@
     {% if page_title|length > 60 and page_title.endswith(title_suffix) %}
         {% set page_title = page_title[:(page_title|length - title_suffix|length)] %}
     {% endif %}
+    {% if page_title|length > 60 and ' [' in page_title %}
+        {% set page_title = page_title.split(' [')[0] %}
+    {% endif %}
     <title>{{ page_title }}</title>
 
     <!-- Meta Tags -->
-    <meta name="description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta name="description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta name="robots" content="{{ robots_directive }}">
     <meta name="author" content="{{ site_configs.get('site_name', 'Mundo da Informática') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -69,13 +72,13 @@
     <meta property="og:type" content="article">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta property="og:description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta property="og:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta name="twitter:description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta name="twitter:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
     {% elif post is defined and post %}
     {% set social_category = post.category_rel.name if post.category_rel else (post.category_str or 'Geral') %}
@@ -84,23 +87,23 @@
     <meta property="og:type" content="article">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta property="og:description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta property="og:image" content="{% if social_image.startswith('http') %}{{ social_image }}{% else %}{{ public_base_url }}{{ social_image }}{% endif %}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta name="twitter:description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta name="twitter:image" content="{% if social_image.startswith('http') %}{{ social_image }}{% else %}{{ public_base_url }}{{ social_image }}{% endif %}">
     {% else %}
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta property="og:description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta property="og:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ page_title }}">
-    <meta name="twitter:description" content="{{ page_description|striptags|truncate(160, True) }}">
+    <meta name="twitter:description" content="{{ page_description|striptags|truncate(157, True, '...', 0) }}">
     <meta name="twitter:image" content="{{ public_base_url }}{{ url_for('static', filename='images/og-default.png') }}">
     {% endif %}
 

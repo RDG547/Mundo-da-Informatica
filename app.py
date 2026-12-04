@@ -80,6 +80,11 @@ from technical_content.parsers import (
     parse_technical_filename,
     sha256_file,
 )
+from technical_content.openlist import (
+    MEDIAFIRE_PROVIDER,
+    OpenListError,
+    resolve_configured_mediafire_file,
+)
 from technical_content.storage import (
     HttpStorageProvider,
     StorageError,
@@ -6667,10 +6672,12 @@ def _deliver_technical_file(technical_file):
             etag=True,
         )
 
-    provider_url = technical_file.provider_direct_url or technical_file.provider_url
-    if not provider_url:
+    openlist_mediafire = technical_file.storage_provider == MEDIAFIRE_PROVIDER
+    provider_url = None if openlist_mediafire else technical_file.provider_direct_url or technical_file.provider_url
+    if not openlist_mediafire and not provider_url:
         abort(404)
-    if app.config.get('DOWNLOAD_DELIVERY_MODE') == 'redirect':
+    # OpenList URLs are temporary and private; never send them to the visitor.
+    if not openlist_mediafire and app.config.get('DOWNLOAD_DELIVERY_MODE') == 'redirect':
         _record_successful_download(technical_file, period)
         return redirect(provider_url)
 
@@ -6679,12 +6686,25 @@ def _deliver_technical_file(technical_file):
         for host in os.environ.get('STORAGE_ALLOWED_HOSTS', '').split(',')
         if host.strip()
     }
+    if openlist_mediafire:
+        if allowed_hosts and 'mediafire.com' not in allowed_hosts:
+            allowed_hosts = {host for host in allowed_hosts if host.endswith('.mediafire.com')}
+            if not allowed_hosts:
+                allowed_hosts = {'mediafire-disabled.invalid'}
+        else:
+            allowed_hosts = {'mediafire.com'}
     storage = HttpStorageProvider(
         allowed_hosts=allowed_hosts,
         connect_timeout=float(os.environ.get('STORAGE_CONNECT_TIMEOUT', '5')),
         read_timeout=float(os.environ.get('STORAGE_READ_TIMEOUT', '45')),
+        require_https=openlist_mediafire,
     )
     try:
+        if openlist_mediafire:
+            try:
+                provider_url = resolve_configured_mediafire_file(technical_file.provider_file_id)
+            except OpenListError as exc:
+                raise StorageError(f'MediaFire/OpenList: {exc.reason}.') from None
         upstream = storage.open(provider_url, request.headers.get('Range'))
     except StorageError as exc:
         technical_file.link_status = 'broken'
@@ -6700,7 +6720,7 @@ def _deliver_technical_file(technical_file):
 
     headers = dict(upstream.headers)
     upstream_filename = filename_from_content_disposition(headers.pop('Content-Disposition', None))
-    if upstream_filename:
+    if upstream_filename and not openlist_mediafire:
         filename = upstream_filename
         technical_file.display_filename = upstream_filename
         technical_file.original_filename = upstream_filename

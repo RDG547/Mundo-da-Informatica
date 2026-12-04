@@ -4,9 +4,12 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from technical_content.openlist import OpenListError, OpenListMediaFireProbe
+from technical_content.openlist import (
+    OpenListError, OpenListMediaFireProbe, resolve_configured_mediafire_file,
+)
 
 
 class Response(io.BytesIO):
@@ -104,6 +107,22 @@ class MediaFireProbeTest(unittest.TestCase):
         with self.assertRaisesRegex(OpenListError, "invalid_test_path"):
             probe.validate("/mediafire/../check.zip")
         self.assertEqual(opener.requests, [])
+
+    def test_private_resolution_requires_flag_and_scoped_root(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(OpenListError, "delivery_disabled"):
+                resolve_configured_mediafire_file("/mediafire/catalog/check.zip")
+        with patch.dict(os.environ, {
+            "OPENLIST_MEDIAFIRE_DELIVERY_ENABLED": "true",
+            "OPENLIST_MEDIAFIRE_ROOT": "/mediafire/catalog",
+            "OPENLIST_MEDIAFIRE_URL": "http://127.0.0.1:5244",
+            "OPENLIST_MEDIAFIRE_TOKEN": "local-token",
+        }, clear=True):
+            with self.assertRaisesRegex(OpenListError, "path_outside_openlist_root"):
+                resolve_configured_mediafire_file("/mediafire/catalog-other/check.zip")
+            with patch.object(OpenListMediaFireProbe, "resolve", return_value="https://download.mediafire.com/test") as resolve:
+                self.assertEqual(resolve_configured_mediafire_file("/mediafire/catalog/check.zip"), resolve.return_value)
+                resolve.assert_called_once_with("/mediafire/catalog/check.zip")
 
     def test_cli_without_configuration(self):
         env = {key: value for key, value in os.environ.items() if not key.startswith("OPENLIST_MEDIAFIRE_")}

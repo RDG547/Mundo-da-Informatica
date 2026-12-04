@@ -538,3 +538,61 @@ def test_csp_allows_firebase_google_popup_login(client):
         assert app_module._firebase_auth_frame_origin() == 'https://*.firebaseapp.com'
     finally:
         app_module.app.config['FIREBASE_AUTH_DOMAIN'] = original
+
+
+def test_openlist_mediafire_streams_privately_and_respects_access(client, monkeypatch):
+    from technical_content.openlist import MEDIAFIRE_PROVIDER
+    from technical_content.storage import UpstreamDownload
+
+    post_id = create_multi_file_post()
+    with app.app_context():
+        item = TechnicalFile(
+            post_id=post_id,
+            display_filename="BIOS placa.zip",
+            storage_provider=MEDIAFIRE_PROVIDER,
+            provider_file_id="/mediafire/teste/check.zip",
+        )
+        db.session.add(item)
+        db.session.commit()
+        file_id = item.id
+
+    calls = []
+    url = "https://download.mediafire.com/private-test-link"
+    monkeypatch.delenv("STORAGE_ALLOWED_HOSTS", raising=False)
+    monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "redirect")
+
+    def resolve(path):
+        calls.append(("path", path))
+        return url
+
+    def open_upstream(storage, link, request_range):
+        assert storage.require_https
+        assert storage.allowed_hosts == {"mediafire.com"}
+        calls.append(("open", link, request_range))
+        return UpstreamDownload(
+            status_code=206,
+            headers={
+                "Content-Type": "application/zip",
+                "Content-Range": "bytes 0-0/2048",
+                "Content-Disposition": "attachment; filename=other.zip",
+            },
+            iterator=iter([b"x"]),
+            close=lambda: None,
+        )
+
+    monkeypatch.setattr(app_module, "resolve_configured_mediafire_file", resolve)
+    monkeypatch.setattr(app_module.HttpStorageProvider, "open", open_upstream)
+    route = f"/download/file/{file_id}"
+    anonymous = client.get(route)
+    assert anonymous.status_code == 302
+    assert "/login" in anonymous.headers["Location"]
+    assert not calls
+
+    login_session(client, create_user("mediafire_vip", plan="vip"))
+    response = client.get(route, headers={"Range": "bytes=0-0"})
+    assert response.status_code == 206
+    assert response.data == b"x"
+    assert "Location" not in response.headers
+    assert "other.zip" not in response.headers["Content-Disposition"]
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert calls == [("path", "/mediafire/teste/check.zip"), ("open", url, "bytes=0-0")]

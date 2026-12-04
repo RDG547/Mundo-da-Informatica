@@ -90,15 +90,22 @@ class HttpStorageProvider:
         read_timeout: float = 45.0,
         max_redirects: int = 5,
         session: requests.Session | None = None,
+        require_https: bool = False,
     ) -> None:
         self.allowed_hosts = {host.strip().lower() for host in (allowed_hosts or set()) if host.strip()}
         self.connect_timeout = connect_timeout
         self.read_timeout = read_timeout
         self.max_redirects = max_redirects
         self.session = session or requests.Session()
+        self.require_https = require_https
+
+    def _validate_url(self, url: str) -> str:
+        if self.require_https and urlparse(url).scheme != "https":
+            raise UnsafeStorageUrl("Esta origem exige HTTPS.")
+        return _validate_public_http_url(url, self.allowed_hosts or None)
 
     def open(self, url: str, range_header: str | None = None) -> UpstreamDownload:
-        current = _validate_public_http_url(url, self.allowed_hosts or None)
+        current = self._validate_url(url)
         response = None
         request_headers = {
             "User-Agent": "MundoDaInformatica-StorageProxy/1.0",
@@ -124,7 +131,7 @@ class HttpStorageProvider:
                 response.close()
                 if not location or redirect_index >= self.max_redirects:
                     raise StorageError("Redirecionamento inválido no storage.")
-                current = _validate_public_http_url(urljoin(current, location), self.allowed_hosts or None)
+                current = self._validate_url(urljoin(current, location))
                 continue
             break
 

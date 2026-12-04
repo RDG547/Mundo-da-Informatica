@@ -53,3 +53,19 @@ uma pasta de teste e decidir como o catálogo resolve uma referência do
 arquivo sem persistir uma URL temporária. Só depois faz sentido ligar
 publicação e alertas. Um alerta deve exigir falhas consecutivas e informar
 recuperação, evitando mensagens repetidas durante a mesma indisponibilidade.
+
+
+## Entrega privada (desativada por padrão)
+
+O suporte de entrega para registros futuros com provedor privado
+`openlist_mediafire` resolve o caminho salvo em `provider_file_id` apenas
+quando o cliente autorizado pede o arquivo. O servidor faz streaming HTTPS
+e nunca redireciona para o MediaFire nem envia seu link assinado ao visitante.
+A alteração não migra registros antigos e não cadastra posts nem arquivos.
+Não ligue em produção antes de validar o link a partir do servidor do site.
+
+A configuração adicional é `OPENLIST_MEDIAFIRE_DELIVERY_ENABLED=true` e
+`OPENLIST_MEDIAFIRE_ROOT=/mediafire/catalogo` (exemplo), mais a URL e o token
+privado do OpenList. Todo caminho persistido precisa estar abaixo dessa
+raiz. Mantenha a flag ausente até o teste autenticado e não altere a política
+de rede do OpenList para expor seu painel administrativo.

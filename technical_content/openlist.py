@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 from pathlib import PurePosixPath
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
@@ -11,6 +12,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 _MAX_JSON = 256 * 1024
 _REDIRECTS = {301, 302, 303, 307, 308}
+MEDIAFIRE_PROVIDER = "openlist_mediafire"
 
 
 class OpenListError(RuntimeError):
@@ -167,14 +169,40 @@ class OpenListMediaFireProbe:
                 raise OpenListError("mediafire_download_unavailable") from None
         raise OpenListError("mediafire_download_unavailable")
 
-    def validate(self, test_file: str) -> None:
-        path = _safe_test_path(test_file)
-        self._json("/api/fs/list", {
-            "path": str(PurePosixPath(path).parent), "page": 1, "per_page": 1, "refresh": True,
-        })
+    def resolve(self, path: str) -> str:
+        """Resolve the MediaFire object when needed; never persist the returned URL."""
+        path = _safe_test_path(path)
         data = self._json("/api/fs/get", {"path": path})
         if str(data.get("provider", "")).casefold() != "mediafire":
             raise OpenListError("test_mount_is_not_mediafire")
         if data.get("is_dir") is not False or data.get("name") != PurePosixPath(path).name:
             raise OpenListError("test_resource_not_found")
-        self._probe_download(_direct_mediafire_url(data.get("raw_url")))
+        return _direct_mediafire_url(data.get("raw_url"))
+
+    def validate(self, test_file: str) -> None:
+        path = _safe_test_path(test_file)
+        self._json("/api/fs/list", {
+            "path": str(PurePosixPath(path).parent), "page": 1, "per_page": 1, "refresh": True,
+        })
+        self._probe_download(self.resolve(path))
+
+
+def resolve_configured_mediafire_file(path: str) -> str:
+    """Use the privately configured mount only when delivery is explicitly enabled."""
+    if os.environ.get("OPENLIST_MEDIAFIRE_DELIVERY_ENABLED", "").strip().lower() != "true":
+        raise OpenListError("delivery_disabled")
+    root = os.environ.get("OPENLIST_MEDIAFIRE_ROOT", "").strip()
+    parts = root.split("/")
+    if not root or parts[0] != "" or not all(
+        part and part not in {".", ".."} and chr(92) not in part
+        and all(32 <= ord(c) != 127 for c in part)
+        for part in parts[1:]
+    ):
+        raise OpenListError("invalid_openlist_root")
+    path = _safe_test_path(path or "")
+    if not path.startswith(root + "/"):
+        raise OpenListError("path_outside_openlist_root")
+    return OpenListMediaFireProbe(
+        os.environ.get("OPENLIST_MEDIAFIRE_URL", ""),
+        os.environ.get("OPENLIST_MEDIAFIRE_TOKEN", ""),
+    ).resolve(path)

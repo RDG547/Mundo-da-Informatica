@@ -31,9 +31,27 @@
         {% set page_description = component.description_ptbr or ('Consulte especificações, encapsulamento, fabricante e documentos técnicos revisados do componente ' ~ component.part_number ~ '.') %}
     {% elif post is defined and post %}
         {% set post_kind = post.file_type or (post.category_rel.name if post.category_rel else post.category_str) or 'recurso técnico' %}
+        {# Preserve technical identifiers even when the title is longer than a typical SERP snippet. #}
         {% set post_target = post.model or post.title %}
-        {% set page_title = post.seo_title or (post_kind ~ ' ' ~ post_target ~ (' ' ~ post.board_code if post.board_code else '') ~ ' | ' ~ site_name) %}
-        {% set page_description = post.seo_description or ('Consulte ' ~ post_kind ~ ' para ' ~ post_target ~ (', placa ' ~ post.board_code if post.board_code else '') ~ '. Veja informações técnicas, compatibilidade e arquivos disponíveis para download no ' ~ site_name ~ '.') %}
+        {% set page_title = post.seo_title or post.title %}
+        {% if post_kind|lower not in page_title|lower %}
+            {% set page_title = post_kind ~ ' ' ~ page_title %}
+        {% endif %}
+        {% if post.model and post.model|lower not in page_title|lower %}
+            {% set page_title = page_title ~ ' — ' ~ post.model %}
+        {% endif %}
+        {% if post.board_code and post.board_code|lower not in page_title|lower %}
+            {% set page_title = page_title ~ ' — ' ~ post.board_code %}
+        {% endif %}
+        {% if site_name|lower not in page_title|lower and page_title|length + site_name|length + 3 <= 70 %}
+            {% set page_title = page_title ~ ' | ' ~ site_name %}
+        {% endif %}
+        {% set technical_summary = post_kind ~ ' para ' ~ post_target %}
+        {% if post.board_code and post.board_code|lower not in technical_summary|lower %}
+            {% set technical_summary = technical_summary ~ ', placa ' ~ post.board_code %}
+        {% endif %}
+        {% set content_summary = post.content|default('', true)|striptags|trim %}
+        {% set page_description = post.seo_description or (technical_summary ~ '. ' ~ (content_summary if content_summary else 'Consulte informações técnicas e arquivos disponíveis para download.')) %}
     {% elif board is defined and board %}
         {% set board_label = [board.board_code, board.manufacturer, board.device_model]|select|join(' ') %}
         {% set page_title = board_label ~ ' | Placa técnica | ' ~ site_name %}
@@ -55,7 +73,7 @@
     {% if page_title|length > 60 and page_title.endswith(title_suffix) %}
         {% set page_title = page_title[:(page_title|length - title_suffix|length)] %}
     {% endif %}
-    {% if page_title|length > 60 and ' [' in page_title %}
+    {% if not (post is defined and post) and page_title|length > 60 and ' [' in page_title %}
         {% set page_title = page_title.split(' [')[0] %}
     {% endif %}
     <title>{{ page_title }}</title>
@@ -139,6 +157,7 @@
         '@context': 'https://schema.org',
         '@graph': [
             {'@type': 'TechArticle', 'headline': post.title, 'description': page_description|striptags,
+             'inLanguage': 'pt-BR', 'image': (social_image if social_image.startswith('http') else public_base_url ~ social_image),
              'datePublished': post.date_posted.isoformat() if post.date_posted else none,
              'dateModified': (post.date_updated or post.date_posted).isoformat() if (post.date_updated or post.date_posted) else none,
              'mainEntityOfPage': canonical_url, 'publisher': {'@type': 'Organization', 'name': site_name, 'url': public_base_url}},

@@ -79,10 +79,9 @@ def test_public_seo_uses_canonical_urls_and_indexing_directives(client):
     assert legacy_home.status_code == 301
     assert legacy_home.headers['Location'].endswith('/')
 
-    paginated_home = client.get('/?page=2')
-    paginated_body = paginated_home.get_data(as_text=True)
-    assert 'rel="canonical" href="https://mundodainformatica.com/?page=2"' in paginated_body
-    assert 'name="robots" content="index,follow,max-image-preview:large' in paginated_body
+    # An out-of-range page is not a public document for indexing.
+    paginated_home = client.get('/?page=999999')
+    assert paginated_home.status_code == 404
 
     search_response = client.get('/pesquisa?q=bios')
     assert 'name="robots" content="noindex,follow"' in search_response.get_data(as_text=True)
@@ -479,7 +478,11 @@ def test_seo_sitemap_titles_and_social_image(client):
     assert len(description) <= 163
 
     title_body = post_body.split("<title>", 1)[1].split("</title>", 1)[0]
-    assert len(title_body) <= 60
+    # Preserve the equipment, board and chip identifiers instead of hard truncation.
+    assert "LA-A621P" in title_body
+    assert "W25Q64F" in title_body
+    assert "Acer Aspire E1-510" in title_body
+    assert "BIOS" in title_body
     assert len(description) <= 160
 
     full_sub = client.get("/subcategoria/bios-notebook").get_data(as_text=True)

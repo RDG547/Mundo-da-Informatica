@@ -977,11 +977,23 @@ def get_related_posts_for_post(post: "Post", limit: int = 9) -> list["Post"]:
         ).order_by(Post.views.desc(), Post.date_posted.desc()).limit(limit).all()
         extend_with(same_board)
 
-    if len(related_posts) < limit and post.subcategory:
+    if len(related_posts) < limit and post.model:
+        same_model = Post.query.filter(
+            Post.is_active.is_(True), Post.id != post.id,
+            db.func.lower(Post.model) == post.model.lower(),
+        ).order_by(Post.views.desc(), Post.date_posted.desc()).limit(limit).all()
+        extend_with(same_model)
+
+    if len(related_posts) < limit and (post.subcategory_id or post.subcategory):
+        subcategory_filters = []
+        if post.subcategory_id:
+            subcategory_filters.append(Post.subcategory_id == post.subcategory_id)
+        if post.subcategory:
+            subcategory_filters.append(Post.subcategory == post.subcategory)
         same_subcategory = Post.query.filter(
             Post.is_active.is_(True),
             Post.id != post.id,
-            Post.subcategory == post.subcategory
+            db.or_(*subcategory_filters),
         ).order_by(Post.views.desc(), Post.date_posted.desc()).limit(limit).all()
         extend_with(same_subcategory)
 
@@ -2860,7 +2872,7 @@ def before_request():
     except Exception:
         pass  # Em caso de erro, continuar normalmente
     # Registrar visitante apenas para páginas principais (não admin, static, etc)
-    if request.endpoint and not request.endpoint.startswith(('admin', 'static')):
+    if request.method != 'HEAD' and request.endpoint and request.endpoint not in {'robots_txt', 'sitemap_xml', 'indexnow_key_file'} and not request.endpoint.startswith(('admin', 'static')):
         log_visitor()
 
 @app.context_processor
@@ -6032,7 +6044,7 @@ def _robots_directive_for_request() -> str:
         return override
     endpoint = request.endpoint or ''
     path = request.path
-    if endpoint == 'search':
+    if endpoint == 'search' or (endpoint == 'datasheet_library' and any(request.args.get(key) for key in ('q', 'category', 'manufacturer'))):
         return 'noindex,follow'
     if endpoint.startswith(SEO_PRIVATE_ENDPOINT_PREFIXES) or path.startswith(SEO_PRIVATE_PATH_PREFIXES):
         return 'noindex,nofollow,noarchive'
@@ -6126,6 +6138,8 @@ def _build_sitemap_entries() -> list[dict[str, str]]:
     latest_content_date = _latest_active_post_date()
 
     for path, changefreq, priority in SEO_PUBLIC_STATIC_PAGES:
+        if path == '/datasheets' and not ElectronicComponent.query.filter_by(is_published=True).first():
+            continue
         lastmod = latest_content_date if path in {'/', '/categorias', '/posts'} else None
         _add_sitemap_entry(entries, seen_urls, path, lastmod=lastmod, changefreq=changefreq, priority=priority)
 
@@ -6147,6 +6161,9 @@ def _build_sitemap_entries() -> list[dict[str, str]]:
         Post.subcategory != ''
     ).distinct().order_by(Post.subcategory.asc()).all()
     for (subcategory_slug,) in subcategories:
+        registered = Subcategory.query.filter_by(slug=subcategory_slug).first()
+        if registered and not (registered.is_active and registered.is_visible):
+            continue
         _add_sitemap_entry(
             entries,
             seen_urls,
@@ -6275,6 +6292,8 @@ def home():
         page = request.args.get('page', 1, type=int)
         posts_query = Post.query.filter_by(is_active=True).order_by(Post.date_posted.desc())
         posts_paginated = posts_query.paginate(page=page, per_page=8, error_out=False)
+        if page < 1 or (page > 1 and not posts_paginated.items):
+            return render_template('errors/404.html', title='Página não encontrada'), 404
         posts = posts_paginated.items
         featured = Post.query.filter_by(featured=True, is_active=True).limit(4).all()
         most_used = Post.query.filter(Post.is_active == True, Post.downloads > 0).order_by(
@@ -6326,6 +6345,7 @@ def all_categories():
                            title='Todas as Categorias')
 
 @app.route('/categoria/<string:category>')
+@limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def category(category):
     page = request.args.get('page', 1, type=int)
     category_record, category_filter, category_name = get_category_query_filter(category)
@@ -6360,6 +6380,7 @@ def category(category):
     )
 
 @app.route('/subcategoria/<string:subcategory>')
+@limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def subcategory(subcategory):
     page = request.args.get('page', 1, type=int)
     subcategory_record = Subcategory.query.filter_by(slug=subcategory, is_active=True, is_visible=True).first()
@@ -6420,6 +6441,7 @@ def subcategory(subcategory):
     )
 
 @app.route('/post/<int:post_id>')
+@limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def post(post_id):
     """Rota antiga - redireciona para URL amigável"""
     post = Post.query.filter_by(id=post_id, is_active=True).first_or_404()
@@ -6429,8 +6451,9 @@ def post(post_id):
     if canonical_path != request.path:
         return redirect(canonical_path, code=301)
 
-    # Se não tiver slug, continuar com a rota antiga
-    increment_post_views(post_id)
+    # HEAD is a metadata probe, not a page view.
+    if request.method != 'HEAD':
+        increment_post_views(post_id)
     related_posts = get_related_posts_for_post(post, limit=9)
     comments = Comment.query.filter_by(
         post_id=post.id,
@@ -6452,6 +6475,7 @@ def post(post_id):
     )
 
 @app.route('/<string:category>/<string:slug>')
+@limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def post_by_slug(category, slug):
     """Nova rota com URL amigável: /categoria/nome-do-post"""
     post = Post.query.filter_by(slug=slug, is_active=True).first_or_404()
@@ -6460,8 +6484,9 @@ def post_by_slug(category, slug):
     if request.path.rstrip('/') != canonical_path.rstrip('/'):
         return redirect(canonical_path, code=301)
 
-    # Incrementar visualizações
-    increment_post_views(post.id)
+    # HEAD is a metadata probe, not a page view.
+    if request.method != 'HEAD':
+        increment_post_views(post.id)
 
     # Obter posts relacionados baseados na categoria
     related_posts = get_related_posts_for_post(post, limit=9)
@@ -8955,12 +8980,16 @@ def newsletter():
 
 # API para posts
 @app.route('/posts')
+@limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def posts():
     """Página que lista todos os posts ativos"""
     page = request.args.get('page', 1, type=int)
     posts = Post.query.filter_by(is_active=True).order_by(Post.date_posted.desc()).paginate(
         page=page, per_page=8, error_out=False
     )
+
+    if page < 1 or (page > 1 and not posts.items):
+        abort(404)
 
     # Lista de IDs de posts favoritados pelo usuário atual
     favorite_post_ids = []
@@ -9424,6 +9453,8 @@ def datasheet_library():
             ElectronicComponent.manufacturer.isnot(None),
         ).distinct().order_by(ElectronicComponent.manufacturer.asc()).all() if row[0]
     ]
+    if not components:
+        g.seo_robots_override = 'noindex,follow'
     return render_template(
         'datasheets.html', components=components, query=query, category=category,
         manufacturer=manufacturer, component_categories=categories,
@@ -9432,6 +9463,7 @@ def datasheet_library():
 
 
 @app.route('/datasheet/<string:slug>')
+@limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def datasheet_component_detail(slug):
     component = ElectronicComponent.query.filter_by(slug=slug, is_published=True).first_or_404()
     attribution_names = []

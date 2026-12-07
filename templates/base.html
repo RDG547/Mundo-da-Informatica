@@ -833,7 +833,7 @@
     
 
     <!-- Search Suggestions -->
-    <script src="{{ url_for('static', filename='js/search-suggestions.js') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/search-suggestions.js', v='20261207-search') }}" data-static-base-script="true"></script>
 
     <script data-static-base-script="true">
     (function () {
@@ -843,16 +843,14 @@
         const close = document.getElementById('floating-search-close');
         if (!trigger || !dialog || trigger.dataset.bound) return;
         trigger.dataset.bound = 'true';
-        if (window.SearchSuggestions) {
-            new window.SearchSuggestions('#floating-search-input', '#floating-search-suggestions');
-        }
+        const suggestions = window.SearchSuggestions ? new window.SearchSuggestions('#floating-search-input', '#floating-search-suggestions') : null;
         trigger.addEventListener('click', function () {
             if (!dialog.open) dialog.showModal();
             input.focus();
         });
         close.addEventListener('click', () => dialog.close());
         dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-        dialog.addEventListener('close', () => trigger.focus({preventScroll:true}));
+        dialog.addEventListener('close', () => { suggestions?.hideSuggestions(); trigger.focus({preventScroll:true}); });
         document.addEventListener('pageLoaded', () => { if (dialog.open) dialog.close(); });
     })();
     </script>
@@ -1591,6 +1589,8 @@
         #floating-search-btn { position:fixed; right:30px; bottom:30px; width:50px; height:50px; display:grid; place-items:center; border:0; border-radius:50%; background:var(--primary-color); color:#fff; cursor:pointer; font-size:1.1rem; z-index:999; box-shadow:0 5px 20px rgba(var(--primary-rgb),.3); transition:bottom .25s,transform .2s; }
         body:has(#floating-chat-btn) #floating-search-btn,body:has(.scroll-top.active) #floating-search-btn { bottom:90px; }
         body:has(#floating-chat-btn):has(.scroll-top.active) #floating-search-btn { bottom:150px; }
+        body:has(#floating-chat-panel.open) #floating-search-btn { visibility:hidden; opacity:0; pointer-events:none; }
+        .search-suggestions .suggestion-load-more,.search-suggestions-dropdown .suggestion-load-more { position:static!important; display:block!important; width:100%; height:auto!important; min-height:44px; margin:0; padding:10px 12px!important; border:0; border-radius:0!important; background:rgba(var(--primary-rgb),.1)!important; color:var(--primary-color)!important; font-weight:600; text-align:center; cursor:pointer; transform:none!important; }
         #floating-search-btn:hover { transform:translateY(-4px); background:var(--secondary-color); }
         #floating-search-dialog { position:fixed; inset:0; margin:auto; width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 24px); box-sizing:border-box; overflow:auto; overscroll-behavior:contain; padding:20px; border:1px solid rgba(var(--primary-rgb),.25); border-radius:16px; background:var(--card-bg,#fff); color:var(--text-primary,#222); box-shadow:0 20px 60px rgba(0,0,0,.3); }
         #floating-search-dialog::backdrop { background:rgba(0,0,0,.6); }

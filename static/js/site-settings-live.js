@@ -255,7 +255,8 @@
     function isCatalogueRoute() {
         const path = window.location.pathname;
         return path === '/' || ['/posts','/categorias','/pesquisa','/buscar','/search'].includes(path)
-            || /^\/[^/]+\/[^/]+\/?$/.test(path) && !path.startsWith('/api/');
+            || path.startsWith('/categoria/') || path.startsWith('/subcategoria/')
+            || !!document.querySelector('.post-hero-section[data-post-id]');
     }
 
     function hasActiveEditableField() {

@@ -4615,3 +4615,13 @@ canvas {
 .most-used-type { color: #2454a6; }
 .dark-mode .most-used-type, body.dark .most-used-type, [data-theme='dark'] .most-used-type { color: #9ec5ff; }
 @media (prefers-reduced-motion: reduce) { .hero { animation: none; } }
+
+/* Two-line file labels on catalogue cards (not admin/category badges). */
+.post-card .post-category { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:6px; row-gap:4px; align-items:center; min-width:0; }
+.post-card .post-category > span:not(.download-types-badge) { min-width:0; overflow-wrap:anywhere; }
+.post-card .post-category .download-types-badge { grid-column:1/-1; display:block; max-width:100%; min-width:0; margin:0!important; overflow:hidden; white-space:nowrap; }
+.download-types-badge .file-types-track { display:inline-flex; width:max-content; white-space:nowrap; gap:24px; }
+.download-types-badge[data-overflow="true"] .file-types-track { animation:file-types-scroll var(--file-types-duration,12s) linear infinite; }
+.download-types-badge:hover .file-types-track,.download-types-badge:focus-within .file-types-track { animation-play-state:paused; }
+@keyframes file-types-scroll { to { transform:translateX(calc(-50% - 12px)); } }
+@media (prefers-reduced-motion:reduce) { .download-types-badge[data-overflow="true"] .file-types-track { animation:none; } .post-card .download-types-badge { overflow-x:auto; } }

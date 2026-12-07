@@ -189,90 +189,9 @@
     var currentPage = parseInt(container.dataset.currentPage) || 1;
     var isLoading = false;
 
-    function e(tag) { return document.createElement(tag); }
-    function txt(str) { return document.createTextNode(str); }
 
     function buildCard(post, isAuth) {
-        var card = e('div'); card.className = 'post-card';
-
-        // Image
-        var imgWrap = e('div'); imgWrap.className = 'post-image';
-        var img = e('img'); img.src = post.thumbnail_url || post.image_url; img.alt = post.title;
-        imgWrap.appendChild(img); card.appendChild(imgWrap);
-
-        // Category bar
-        var catBar = e('div'); catBar.className = 'post-category';
-        var catIcon = e('i'); catIcon.className = post.category_icon;
-        var catSpan = e('span'); catSpan.textContent = post.category_str;
-        catBar.appendChild(catIcon); catBar.appendChild(catSpan);
-        var dlFiles = post.download_files || [];
-        if (dlFiles.length) {
-            var badge = e('span'); badge.className = 'download-types-badge';
-            badge.style.cssText = 'margin-left:6px;background:rgba(var(--primary-rgb),0.15);color:var(--primary-color);padding:2px 8px;border-radius:10px;font-size:0.7rem;font-weight:600;';
-            badge.textContent = dlFiles.map(function(f){return f.type}).join('/');
-            catBar.appendChild(badge);
-        }
-        card.appendChild(catBar);
-
-        // Content
-        var content = e('div'); content.className = 'post-content';
-        var h3 = e('h3'); var titleLink = e('a');
-        titleLink.href = post.post_url; titleLink.style.cssText = 'text-decoration:none;color:inherit;';
-        titleLink.textContent = post.title;
-        h3.appendChild(titleLink); content.appendChild(h3);
-
-        // Meta
-        var meta = e('div'); meta.className = 'post-meta';
-        var dateSpan = e('span'); dateSpan.innerHTML = '<i class="far fa-calendar-alt"></i> ' + post.date_posted;
-        var viewsSpan = e('span'); viewsSpan.innerHTML = '<i class="far fa-eye"></i> ' + post.views;
-        meta.appendChild(dateSpan); meta.appendChild(viewsSpan);
-        content.appendChild(meta);
-
-        // Description
-        var descSection = e('div'); descSection.className = 'post-description-section';
-        var descTitle = e('div'); descTitle.className = 'post-description-title'; descTitle.textContent = 'Descrição';
-        var descText = e('div'); descText.className = 'post-description-text';
-        descText.className = 'post-description-text';
-        var tmpDiv = e('div'); tmpDiv.innerHTML = post.content; descText.textContent = tmpDiv.textContent;
-        descSection.appendChild(descTitle); descSection.appendChild(descText);
-        content.appendChild(descSection);
-
-        // Buttons
-        var btns = e('div'); btns.style.cssText = 'display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;';
-        if (post.download_link) {
-            if (dlFiles.length > 1) {
-                var dlBtn = e('button'); dlBtn.type = 'button';
-                dlBtn.className = 'btn btn-download download-btn multi-download-trigger';
-                dlBtn.dataset.postId = post.id; dlBtn.dataset.postTitle = post.title;
-                dlBtn.dataset.downloadFiles = JSON.stringify(dlFiles);
-                dlBtn.style.cssText = 'flex:1;min-width:120px;';
-                dlBtn.innerHTML = '<i class="fas fa-download"></i> Download';
-                btns.appendChild(dlBtn);
-            } else {
-                var dlA = e('a'); dlA.href = '/download/' + post.id;
-                dlA.className = 'btn btn-download download-btn'; dlA.dataset.action = 'download';
-                dlA.style.cssText = 'flex:1;min-width:120px;';
-                dlA.innerHTML = '<i class="fas fa-download"></i> Download';
-                btns.appendChild(dlA);
-            }
-        }
-        var detailA = e('a'); detailA.href = post.post_url;
-        detailA.className = 'btn';
-        detailA.style.cssText = 'flex:1;min-width:120px;display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:6px;';
-        detailA.innerHTML = '<i class="fas fa-eye"></i> Ver Detalhes';
-        btns.appendChild(detailA);
-
-        if (isAuth) {
-            var favBtn = e('button'); favBtn.dataset.postId = post.id;
-            favBtn.setAttribute('onclick', 'toggleFavorite(' + post.id + ')');
-            favBtn.className = 'favorite-btn-card' + (post.is_favorited ? ' favorited' : '');
-            favBtn.title = post.is_favorited ? 'Remover dos favoritos' : 'Adicionar aos favoritos';
-            favBtn.innerHTML = '<i class="' + (post.is_favorited ? 'fas' : 'far') + ' fa-star"></i>';
-            btns.appendChild(favBtn);
-        }
-        content.appendChild(btns);
-        card.appendChild(content);
-        return card;
+        return window.MdiPostCard.build(post, isAuth, 'home');
     }
 
     function buildPaginationHTML(pg) {

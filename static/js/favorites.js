@@ -197,7 +197,7 @@ window.FavoriteManager = class FavoriteManager {
      * Encontra todos os botões de um post específico
      */
     getAllButtons(postId) {
-        const buttons = document.querySelectorAll(`button[data-post-id="${postId}"]`);
+        const buttons = document.querySelectorAll(`button.favorite-btn-card[data-post-id="${postId}"], button.favorite-btn[data-post-id="${postId}"]`);
         return buttons;
     }
 
@@ -359,7 +359,7 @@ window.FavoriteManager = class FavoriteManager {
         // NÃO faz syncButtons() no init para evitar rate limit
         // Os botões já vem com o estado correto do servidor (HTML renderizado)
         // Apenas inicializa o cache com o estado atual dos botões
-        const buttons = document.querySelectorAll('button[data-post-id]');
+        const buttons = document.querySelectorAll('button.favorite-btn-card[data-post-id], button.favorite-btn[data-post-id]');
         const uniquePostIds = new Set();
 
         buttons.forEach(btn => {

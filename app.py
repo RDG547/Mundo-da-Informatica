@@ -2874,7 +2874,7 @@ def before_request():
     except Exception:
         pass  # Em caso de erro, continuar normalmente
     # Registrar visitante apenas para páginas principais (não admin, static, etc)
-    if request.method != 'HEAD' and request.endpoint and request.endpoint not in {'robots_txt', 'sitemap_xml', 'indexnow_key_file'} and not request.endpoint.startswith(('admin', 'static')):
+    if request.method != 'HEAD' and request.headers.get('X-Catalogue-Refresh') != '1' and request.endpoint and request.endpoint not in {'robots_txt', 'sitemap_xml', 'indexnow_key_file', 'api_public_content_version', 'api_site_settings'} and not request.endpoint.startswith(('admin', 'static')):
         log_visitor()
 
 @app.context_processor

@@ -22,6 +22,7 @@
                 </div>
             </div>
             <div class="action-buttons">
+                <a class="btn-admin btn-admin-outline" href="{{ url_for('admin_post_seo_audit') }}"><i class="fas fa-search"></i> Auditoria SEO</a>
                 <button class="btn-admin btn-admin-outline" onclick="exportPosts()">
                     <i class="fas fa-download"></i> Exportar
                 </button>
@@ -656,14 +657,29 @@
                                 <i class="fas fa-info-circle"></i>
                                 <div>
                                     <h5>Otimização para Mecanismos de Busca (SEO)</h5>
-                                    <p>Melhore a visibilidade do seu post nos resultados de busca</p>
+                                    <p>Os metadados são automáticos; preencha somente para personalizar. Limpar os campos retorna ao modo automático.</p>
                                 </div>
                             </div>
 
                             <div class="form-group">
+                                <label for="editPostSeoTitle" class="form-label">Título SEO (opcional)</label>
+                                <input id="editPostSeoTitle" name="seo_title" class="form-control modern-input" maxlength="100" placeholder="Automático">
+                                <small class="form-text">Idealmente conciso, sem perder códigos técnicos.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="editPostSeoDescription" class="form-label">Descrição SEO (opcional)</label>
+                                <textarea id="editPostSeoDescription" name="seo_description" class="form-control modern-input" maxlength="200" rows="3" placeholder="Automática"></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="editPostSlug" class="form-label">Slug publicado (preservado)</label>
+                                <input id="editPostSlug" class="form-control modern-input" readonly>
+                                <small class="form-text">A URL não muda quando você altera o título. Mudanças de categoria redirecionam para a URL canônica.</small>
+                            </div>
+                            <div class="form-group">
                                 <label class="form-label">
-                                    <i class="fas fa-search"></i> Preview SEO
+                                    <i class="fas fa-search"></i> Prévia SEO
                                 </label>
+                                <p id="editSeoStatus" class="form-text" role="status">SEO automático</p>
                                 <div class="seo-preview">
                                     <div class="seo-title" id="editSeoPreviewTitle">Título do Post</div>
                                     <div class="seo-url" id="editSeoPreviewUrl">
@@ -1307,20 +1323,8 @@
 
         // Atualizar preview SEO no modal de edição
         window.updateEditSeoPreview = function() {
-            const title = document.getElementById('editPostTitle');
-            const content = document.getElementById('editPostContentEditor');
-            const seoTitle = document.getElementById('editSeoPreviewTitle');
-            const seoDesc = document.getElementById('editSeoPreviewDesc');
-
-            if (title && seoTitle) {
-                seoTitle.textContent = title.value || 'Título do Post';
-            }
-
-            if (content && seoDesc) {
-                const text = content.textContent || content.innerText;
-                seoDesc.textContent = text.substring(0, 160) || 'Descrição aparecerá aqui...';
-            }
-        }
+            window.PostSeoPreview?.schedule(document.getElementById('editPostForm'));
+        };
 
         // Função para abrir modal de edição de post
         function openEditPostModal(post) {
@@ -1335,6 +1339,10 @@
             // Preencher dados no modal
             document.getElementById('editPostId').value = post.id;
             document.getElementById('editPostTitle').value = post.title || '';
+            document.getElementById('editPostSeoTitle').value = post.seo_title || '';
+            document.getElementById('editPostSeoDescription').value = post.seo_description || '';
+            document.getElementById('editPostSlug').value = post.slug || '(URL por ID)';
+            document.getElementById('editSeoPreviewUrl').textContent = post.public_url || '';
 
             // Atualizar contador de título
             const editTitleCount = document.getElementById('editTitleCount');
@@ -3052,5 +3060,6 @@
 
 <!-- Post Wizard Script -->
 <script src="{{ url_for('static', filename='js/post-wizard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/post-seo-preview.js') }}"></script>
 <script src="{{ url_for('static', filename='js/admin-posts-dynamic.js') }}"></script>
 {% endblock %}

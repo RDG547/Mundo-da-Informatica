@@ -493,3 +493,77 @@ def test_seo_sitemap_titles_and_social_image(client):
     home = client.get("/").get_data(as_text=True)
     assert 'property="og:image"' in home and "/static/images/og-default.png" in home
     assert 'name="twitter:card" content="summary_large_image"' in home
+
+
+def test_admin_seo_preview_and_stable_urls(client):
+    import html
+    admin_id = create_user(username='seo-admin', role='admin')
+    login(client, admin_id)
+    with app.app_context():
+        category = Category(name='BIOS', slug='bios', is_active=True, is_visible=True)
+        other = Category(name='Firmware', slug='firmware', is_active=True, is_visible=True)
+        db.session.add_all([category, other])
+        db.session.flush()
+        category_id, other_id = category.id, other.id
+        post = Post(title='BIOS Lenovo E430C', content='<p>Arquivo técnico BIN.</p>',
+                    category_id=category_id, category_str='BIOS', slug='lenovo-e430c',
+                    download_link='https://example.test/bios.bin', is_active=True,
+                    model='E430C', board_code='LA-8131P', seo_title='BIOS Lenovo personalizada',
+                    seo_description='Descrição personalizada')
+        db.session.add(post)
+        db.session.commit()
+        post_id = post.id
+    assert client.get('/admin/posts').status_code == 200
+    assert client.get('/admin/posts/seo-audit').status_code == 200
+    data = {'post_id': post_id, 'category_id': category_id, 'title': 'BIOS Lenovo revisada',
+            'content': '<p>Arquivo técnico BIN.</p>', 'download_link': 'https://example.test/bios.bin',
+            'is_active': 'true', 'featured': 'false', 'seo_title': '', 'seo_description': ''}
+    preview = client.post('/admin/posts/seo-preview', data=data)
+    assert preview.status_code == 200
+    meta = preview.get_json()
+    assert meta['title_auto'] and meta['description_auto']
+    assert 'LA-8131P' in meta['title']
+    assert meta['url'].endswith('/bios/lenovo-e430c')
+    # Legacy or partial edit requests cannot erase custom overrides.
+    partial = {k: v for k, v in data.items() if k not in ('seo_title', 'seo_description')}
+    assert client.post(f'/admin/posts/{post_id}/update', data=partial).get_json()['success']
+    with app.app_context():
+        post = db.session.get(Post, post_id)
+        assert post.slug == 'lenovo-e430c'
+        assert post.seo_title == 'BIOS Lenovo personalizada'
+        assert post.seo_description == 'Descrição personalizada'
+    assert client.post(f'/admin/posts/{post_id}/update', data=data).get_json()['success']
+    body = client.get('/bios/lenovo-e430c').get_data(as_text=True)
+    assert html.unescape(body.split('<title>', 1)[1].split('</title>', 1)[0]) == meta['title']
+    assert html.unescape(body.split('<meta name="description" content="', 1)[1].split('"', 1)[0]) == meta['description']
+    data['category_id'] = other_id
+    assert client.post(f'/admin/posts/{post_id}/update', data=data).get_json()['success']
+    redirect = client.get('/bios/lenovo-e430c')
+    assert redirect.status_code == 301
+    assert redirect.headers['Location'].endswith('/firmware/lenovo-e430c')
+    client.get('/logout')
+    with client.session_transaction() as session:
+        session.clear()
+    assert client.post('/admin/posts/seo-preview', data=data).status_code == 302
+    assert client.get('/admin/posts/seo-audit').status_code == 302
+
+
+def test_custom_slug_is_used_on_create(client):
+    admin_id = create_user(username='seo-slug-admin', role='admin')
+    login(client, admin_id)
+    with app.app_context():
+        category = Category(name='BIOS', slug='bios', is_active=True, is_visible=True)
+        db.session.add(category)
+        db.session.commit()
+        category_id = category.id
+    data = {'category': category_id, 'title': 'BIOS equipamento teste',
+            'content': '<p>Informações técnicas do equipamento.</p>',
+            'download_link': 'https://example.test/bios.bin', 'slug': 'BIOS Personalizada',
+            'status': 'published'}
+    response = client.post('/admin/posts/create', data=data, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code < 400
+    with app.app_context():
+        post = Post.query.filter_by(title=data['title']).one()
+        assert post.slug == 'bios-personalizada'
+        assert post.seo_title is None and post.seo_description is None
+    assert client.get('/bios/bios-personalizada').status_code == 200

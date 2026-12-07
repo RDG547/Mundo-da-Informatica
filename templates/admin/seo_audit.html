@@ -1,0 +1,41 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<div id="pageContent">
+    <div class="admin-header"><div class="header-content"><div class="header-main">
+        <h1><i class="fas fa-search"></i> Auditoria SEO</h1>
+        <p class="header-subtitle">Metadados efetivos dos posts ativos; campos automáticos não são erros.</p>
+    </div><a class="btn-admin btn-admin-outline" href="{{ url_for('admin_posts') }}">Voltar aos posts</a></div></div>
+    <div class="admin-card">
+        <div class="admin-card-header"><h2 class="admin-card-title">Resumo do catálogo</h2></div>
+        <div style="padding:1rem;display:flex;gap:1rem;flex-wrap:wrap">
+            <div><strong>{{ total }}</strong> posts ativos</div>
+            <div><strong>{{ auto_titles }}</strong> títulos automáticos</div>
+            <div><strong>{{ auto_descriptions }}</strong> descrições automáticas</div>
+            <div><strong>{{ total_issues }}</strong> posts com oportunidades</div>
+        </div>
+        <div style="padding:1rem">
+            {% for label, count in counts.items() %}<p>{{ label }}: <strong>{{ count }}</strong></p>{% endfor %}
+            <small>Heurísticas de qualidade, não dados de indexação ou ranking. Alguns tipos de arquivo não possuem código de placa.</small>
+        </div>
+    </div>
+    <div class="admin-card">
+        <div class="admin-card-header"><h2 class="admin-card-title">Posts para revisar</h2></div>
+        <div style="padding:1rem">
+            {% for row in rows %}
+            <article style="padding:1rem 0;border-bottom:1px solid var(--border-color,#aaa);overflow-wrap:anywhere">
+                <strong>{{ row.title }}</strong>
+                <p>{{ row.issues|join(' · ') }}</p>
+                <p><strong>Título SEO:</strong> {{ row.meta.title }}</p>
+                <p><strong>Descrição SEO:</strong> {{ row.meta.description }}</p>
+                <a href="{{ url_for('admin_posts', q=row.title) }}">Localizar para editar</a>
+            </article>
+            {% else %}<p>Nenhuma oportunidade detectada pelas regras atuais.</p>{% endfor %}
+            <nav aria-label="Paginação" style="display:flex;gap:1rem;align-items:center;margin-top:1rem">
+                {% if page > 1 %}<a href="{{ url_for('admin_post_seo_audit', page=page-1) }}">Anterior</a>{% endif %}
+                <span>{{ page }} / {{ pages }}</span>
+                {% if page < pages %}<a href="{{ url_for('admin_post_seo_audit', page=page+1) }}">Próxima</a>{% endif %}
+            </nav>
+        </div>
+    </div>
+</div>
+{% endblock %}

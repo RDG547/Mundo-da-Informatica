@@ -30,28 +30,9 @@
         {% set page_title = component.part_number ~ ' Datasheet' ~ (' — ' ~ component.manufacturer if component.manufacturer else '') ~ ' | ' ~ site_name %}
         {% set page_description = component.description_ptbr or ('Consulte especificações, encapsulamento, fabricante e documentos técnicos revisados do componente ' ~ component.part_number ~ '.') %}
     {% elif post is defined and post %}
-        {% set post_kind = post.file_type or (post.category_rel.name if post.category_rel else post.category_str) or 'recurso técnico' %}
-        {# Preserve technical identifiers even when the title is longer than a typical SERP snippet. #}
-        {% set post_target = post.model or post.title %}
-        {% set page_title = post.seo_title or post.title %}
-        {% if post_kind|lower not in page_title|lower %}
-            {% set page_title = post_kind ~ ' ' ~ page_title %}
-        {% endif %}
-        {% if post.model and post.model|lower not in page_title|lower %}
-            {% set page_title = page_title ~ ' — ' ~ post.model %}
-        {% endif %}
-        {% if post.board_code and post.board_code|lower not in page_title|lower %}
-            {% set page_title = page_title ~ ' — ' ~ post.board_code %}
-        {% endif %}
-        {% if site_name|lower not in page_title|lower and page_title|length + site_name|length + 3 <= 70 %}
-            {% set page_title = page_title ~ ' | ' ~ site_name %}
-        {% endif %}
-        {% set technical_summary = post_kind ~ ' para ' ~ post_target %}
-        {% if post.board_code and post.board_code|lower not in technical_summary|lower %}
-            {% set technical_summary = technical_summary ~ ', placa ' ~ post.board_code %}
-        {% endif %}
-        {% set content_summary = post.content|default('', true)|striptags|trim %}
-        {% set page_description = post.seo_description or (technical_summary ~ '. ' ~ (content_summary if content_summary else 'Consulte informações técnicas e arquivos disponíveis para download.')) %}
+        {% set metadata = post_seo(post, site_name) %}
+        {% set page_title = metadata.title %}
+        {% set page_description = metadata.description %}
     {% elif board is defined and board %}
         {% set board_label = [board.board_code, board.manufacturer, board.device_model]|select|join(' ') %}
         {% set page_title = board_label ~ ' | Placa técnica | ' ~ site_name %}

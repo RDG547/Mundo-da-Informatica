@@ -42,7 +42,7 @@
         categoryBar.appendChild(categoryLabel);
 
         const downloadFiles = post.download_files || [];
-        if (downloadFiles.length > 1) {
+        if (downloadFiles.length) {
             const badge = createElement('span');
             badge.className = 'download-types-badge';
             badge.style.cssText = 'margin-left:6px;background:rgba(var(--primary-rgb),0.15);color:var(--primary-color);padding:2px 8px;border-radius:10px;font-size:0.7rem;font-weight:600;';

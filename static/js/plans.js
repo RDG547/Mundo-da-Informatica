@@ -8,9 +8,10 @@ window.initializePlansPage = function () {
     if (!plansContainer) return;
 
     // Prevenir inicialização duplicada
-    if (window.plansPageInitialized) {
+    if (plansContainer.dataset.mdiPlansInitialized === 'true') {
         return;
     }
+    plansContainer.dataset.mdiPlansInitialized = 'true';
     window.plansPageInitialized = true;
 
     const stripePublicKey = plansContainer.dataset.stripeKey;
@@ -88,6 +89,7 @@ window.initializePlansPage = function () {
             let timeoutId;
 
             checkStripe = setInterval(() => {
+                if (!plansContainer.isConnected) { clearInterval(checkStripe); clearTimeout(timeoutId); return; }
                 if (typeof Stripe !== 'undefined') {
                     clearInterval(checkStripe);
                     clearTimeout(timeoutId);
@@ -349,7 +351,7 @@ window.initializePlansPage = function () {
         && checkoutPlan !== 'None'
         && document.body.dataset.authenticated === 'true'
     ) {
-        window.setTimeout(() => window.showPaymentMethodModal(checkoutPlan), 0);
+        window.setTimeout(() => { if (plansContainer.isConnected) window.showPaymentMethodModal(checkoutPlan); }, 0);
     }
 
     // FAQ Toggle
@@ -519,7 +521,6 @@ if (document.readyState === 'loading') {
 
 document.addEventListener('pageLoaded', function () {
     if (document.querySelector('.plans-section')) {
-        window.plansPageInitialized = false;
         window.initializePlansPage();
     }
 });

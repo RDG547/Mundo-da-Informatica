@@ -477,7 +477,7 @@
 
         const previousPageUrl = `/admin/posts?page=${Math.max(1, getCurrentPage() - 1)}`;
         if (window.dynamicLoader && typeof window.dynamicLoader.loadPage === 'function') {
-            window.dynamicLoader.loadPage(previousPageUrl);
+            window.dynamicLoader.loadPage(previousPageUrl, { preserveScroll: true });
         } else {
             window.location.href = previousPageUrl;
         }

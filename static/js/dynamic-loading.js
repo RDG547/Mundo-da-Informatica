@@ -378,7 +378,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         async fetchPageContent(url, options = {}) {
-            const { force = false } = options;
+            const { force = false, background = false } = options;
             const cacheKey = this.normalizeCacheKey(url);
             const isAuthPage = /^\/(login|register)\/?$/.test(new URL(url, window.location.origin).pathname);
             const cached = isAuthPage ? null : this.cache.get(cacheKey);
@@ -390,7 +390,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 credentials: 'same-origin',
                 cache: force || isAuthPage ? 'no-store' : 'default',
                 headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(background ? {'X-Catalogue-Refresh': '1'} : {})
                 }
             });
 
@@ -592,6 +593,55 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.updateActiveNavigation(url);
             } finally {
                 if (publicRoot) { publicRoot.style.removeProperty('visibility'); publicRoot.style.removeProperty('transition'); }
+            }
+        }
+
+        // Live catalogue updates stay inside the current document and never
+        // trigger the normal navigation fallback on a transient network error.
+        async refreshPublicCatalogue(refreshContent = true) {
+            if (this.isLoading) return false;
+            const originalUrl = window.location.href;
+            const scroll = window.scrollY;
+            let applying = false;
+            try {
+                let url = originalUrl;
+                let data;
+                try {
+                    data = await this.fetchPageContent(refreshContent ? url : new URL('/', window.location.origin).href, { force: true, background: true });
+                } catch (error) {
+                    if (error.status !== 404 || !refreshContent) return false;
+                    url = new URL('/posts', window.location.origin).href;
+                    data = await this.fetchPageContent(url, { force: true, background: true });
+                }
+                if (window.location.href !== originalUrl || this.isLoading) return false;
+                // Keep forms, dialogs and their input intact if the visitor
+                // started interacting while the request was in flight.
+                const active = document.activeElement;
+                if (active?.matches('input,textarea,select,[contenteditable="true"]') || active?.isContentEditable ||
+                    document.body.style.overflow === 'hidden' ||
+                    document.getElementById('multiDownloadModal')?.style.display === 'flex') return false;
+                if (refreshContent) {
+                    this.isLoading = true;
+                    applying = true;
+                    if (url !== originalUrl) history.replaceState({url}, '', url);
+                    this.currentUrl = url;
+                    await this.updatePage(data, url, { preserveScroll: true });
+                    window.scrollTo({top:scroll, behavior:'instant'});
+                } else {
+                    const nav = document.getElementById('primary-navigation');
+                    if (nav && data.navigation && nav.innerHTML !== data.navigation) {
+                        if (window.mdiReplaceNavigation) window.mdiReplaceNavigation(nav, data.navigation);
+                        else nav.innerHTML = data.navigation;
+                        window.initNavbar?.();
+                        this.updateActiveNavigation(url);
+                    }
+                }
+                return true;
+            } catch (error) {
+                console.warn('Atualização do catálogo adiada', error);
+                return false;
+            } finally {
+                if (applying) this.isLoading = false;
             }
         }
 

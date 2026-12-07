@@ -1511,12 +1511,12 @@
     </script>
 
     <!-- Multi-Download Selection Modal -->
-    <div id="multiDownloadModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; justify-content:center; align-items:center;">
-        <div style="background:var(--card-bg, #fff); border-radius:16px; padding:28px 24px 20px; max-width:380px; width:90%; box-shadow:0 20px 60px rgba(0,0,0,0.3); position:relative; animation: modalFadeIn 0.25s ease;">
-            <button id="multiDownloadClose" type="button" style="position:absolute; top:12px; right:14px; background:none; border:none; font-size:1.3rem; cursor:pointer; color:var(--text-secondary, #666); line-height:1;">
+    <div id="multiDownloadModal" role="dialog" aria-modal="true" aria-labelledby="multiDownloadHeading" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; justify-content:center; align-items:center;">
+        <div class="multi-download-panel" style="background:var(--card-bg, #fff); border-radius:16px; padding:28px 24px 20px; max-width:380px; width:90%; box-shadow:0 20px 60px rgba(0,0,0,0.3); position:relative; animation: modalFadeIn 0.25s ease;">
+            <button id="multiDownloadClose" type="button" aria-label="Fechar seleção de download" style="position:absolute; top:12px; right:14px; background:none; border:none; font-size:1.3rem; cursor:pointer; color:var(--text-secondary, #666); line-height:1;">
                 <i class="fas fa-times"></i>
             </button>
-            <h4 style="margin:0 0 6px; font-size:1.1rem; color:var(--text-primary, #333);">
+            <h4 id="multiDownloadHeading" style="margin:0 0 6px; font-size:1.1rem; color:var(--text-primary, #333);">
                 <i class="fas fa-download" style="color:var(--primary-color);"></i> Selecione o Download
             </h4>
             <div class="multi-download-resource" style="display:flex; align-items:flex-start; gap:12px; margin:0 0 18px;">
@@ -1531,6 +1531,11 @@
     </div>
     <style data-static-base-style="true">
         @keyframes modalFadeIn { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
+        #multiDownloadModal { box-sizing:border-box; padding:12px; overflow:auto; overscroll-behavior:contain; }
+        #multiDownloadModal .multi-download-panel { box-sizing:border-box; display:flex; flex-direction:column; min-height:0; max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); width:100%!important; }
+        #multiDownloadOptions { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px; }
+        #multiDownloadOptions a { flex-shrink:0; flex-wrap:wrap; overflow-wrap:anywhere; min-width:0; }
+        #multiDownloadModal .multi-download-resource { flex-shrink:0; max-height:25dvh; overflow:auto; }
         .post-card .post-image img { cursor: zoom-in; }
         .download-title-thumb:not(.download-title-thumb-placeholder) { cursor: zoom-in; }
     </style>
@@ -1568,7 +1573,11 @@
                 btn.className = 'btn btn-download download-btn';
                 btn.setAttribute('data-action', 'download');
                 btn.style.cssText = 'display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 16px; border-radius:10px; text-decoration:none; font-weight:600; font-size:0.95rem;';
-                btn.innerHTML = '<i class="fas fa-download"></i> Download ' + f.type + (f.size ? ' <span style="font-size:0.8rem;opacity:0.7;">(' + f.size + ')</span>' : '');
+                var icon = document.createElement('i'); icon.className = 'fas fa-download'; btn.appendChild(icon);
+                btn.appendChild(document.createTextNode('Download ' + (f.type || 'Arquivo')));
+                [f.format, f.size].filter(Boolean).forEach(function(value) {
+                    var detail = document.createElement('span'); detail.style.cssText = 'font-size:.78rem;opacity:.8;'; detail.textContent = value; btn.appendChild(detail);
+                });
                 btn.addEventListener('click', function() { modal.style.display = 'none'; });
                 optionsDiv.appendChild(btn);
             });
@@ -1577,8 +1586,11 @@
             note.style.cssText = 'display:block;margin-top:4px;color:var(--text-secondary,#666);';
             optionsDiv.appendChild(note);
             modal.style.display = 'flex';
+            optionsDiv.scrollTop = 0;
+            closeBtn.focus({preventScroll:true});
         }
 
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && modal.style.display === 'flex') modal.style.display = 'none'; });
         closeBtn.addEventListener('click', function() { modal.style.display = 'none'; });
         modal.addEventListener('click', function(e) { if (e.target === modal) modal.style.display = 'none'; });
 
@@ -1602,7 +1614,8 @@
         });
     })();
     </script>
-    <script src="{{ url_for('static', filename='js/mobile-responsive.js', v='20261129') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/catalog-card-labels.js') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/mobile-responsive.js', v='20261207') }}" data-static-base-script="true"></script>
 </body>
 
 </html>

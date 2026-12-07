@@ -2,7 +2,7 @@
     if (window.__siteSettingsLiveInitialized) return;
     window.__siteSettingsLiveInitialized = true;
 
-    const POLL_INTERVAL_MS = 4000;
+    const POLL_INTERVAL_MS = 6000;
     const STORAGE_KEY = 'site_settings_live_snapshot';
     const CHANNEL_NAME = 'site-settings-live';
     let latestSettings = null;
@@ -248,16 +248,15 @@
     }
 
     function isPublicContentPage() {
-        if (document.body?.classList.contains('admin-page')) return false;
+        return !document.body?.classList.contains('admin-page')
+            && !!document.getElementById('primary-navigation');
+    }
+
+    function isCatalogueRoute() {
         const path = window.location.pathname;
-        return path === '/'
-            || path === '/posts'
-            || path.startsWith('/post/')
-            || path.startsWith('/categoria/')
-            || path.startsWith('/subcategoria/')
-            || path.startsWith('/buscar')
-            || path.startsWith('/search')
-            || (/^\/[^/]+\/[^/]+\/?$/.test(path) && !path.startsWith('/api/'));
+        return path === '/' || ['/posts','/categorias','/pesquisa','/buscar','/search'].includes(path)
+            || path.startsWith('/categoria/') || path.startsWith('/subcategoria/')
+            || !!document.querySelector('.post-hero-section[data-post-id]');
     }
 
     function hasActiveEditableField() {
@@ -286,12 +285,12 @@
                 contentVersion = nextVersion;
                 return;
             }
-            if (contentVersion === nextVersion || hasActiveEditableField()) return;
+            if (contentVersion === nextVersion || hasActiveEditableField() || document.body.style.overflow === 'hidden' || document.querySelector('#multiDownloadModal[style*="display: flex"]')) return;
 
             const loader = window.ensureDynamicLoader?.() || window.dynamicLoader;
-            if (!loader?.refreshCurrentPage) return;
+            if (!loader?.refreshPublicCatalogue || loader.isLoading) return;
             loader.clearCache?.();
-            await loader.refreshCurrentPage();
+            if (!await loader.refreshPublicCatalogue(isCatalogueRoute())) return;
             contentVersion = nextVersion;
             window.dispatchEvent(new CustomEvent('publicContentUpdated', { detail: { version: nextVersion } }));
         } catch (_error) {

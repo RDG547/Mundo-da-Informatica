@@ -2153,6 +2153,14 @@
         return new DOMParser().parseFromString(html, 'text/html');
     }
 
+    function captureUsersScroll() {
+        return {x:window.scrollX,y:window.scrollY, containers:Array.from(document.querySelectorAll('#usersListRegion .table-responsive,#usersListRegion .admin-table-container,.admin-content,.admin-content-wrapper')).map(el=>[el,el.scrollLeft,el.scrollTop])};
+    }
+    function restoreUsersScroll(position) {
+        position.containers.forEach(([el,left,top])=>{el.scrollLeft=left;el.scrollTop=top;});
+        window.scrollTo({left:position.x,top:position.y,behavior:'instant'});
+    }
+
     async function syncUserRow(userId) {
         const parsed = await fetchUsersDocument();
         const tbody = document.querySelector('#usersListRegion tbody');
@@ -2160,7 +2168,12 @@
         const nextRow = parsed.querySelector(`#usersListRegion .user-row[data-id="${userId}"]`);
         const desiredIndex = Array.from(parsed.querySelectorAll('#usersListRegion tbody .user-row'))
             .findIndex((row) => row.dataset.id === String(userId));
-        if (currentRow && nextRow) currentRow.replaceWith(nextRow);
+        const position = captureUsersScroll();
+        if (currentRow && nextRow) {
+            const checked = currentRow.querySelector('.user-checkbox')?.checked;
+            if (nextRow.querySelector('.user-checkbox')) nextRow.querySelector('.user-checkbox').checked = Boolean(checked);
+            currentRow.replaceWith(nextRow);
+        }
         else if (currentRow && !nextRow) currentRow.remove();
         else if (!currentRow && nextRow && tbody) tbody.insertBefore(nextRow, tbody.children[desiredIndex] || null);
         if (nextRow && tbody && desiredIndex >= 0 && tbody.children[desiredIndex] !== nextRow) {
@@ -2170,6 +2183,7 @@
         markUsersPaginationLinks();
         resetUsersStatsSnapshot(document.getElementById('usersListRegion'));
         updateBulkActionsVisibilityDynamic();
+        restoreUsersScroll(position);
     }
     window.syncUserRow = syncUserRow;
 
@@ -2209,6 +2223,8 @@
         if (!tbody) return;
         try {
             const parsed = await fetchUsersDocument();
+            if (!region.isConnected || document.querySelector('.modal.show')) return;
+            const position = captureUsersScroll();
             const nextRows = Array.from(parsed.querySelectorAll('#usersListRegion tbody .user-row'));
             const nextIds = new Set(nextRows.map((row) => row.dataset.id));
             Array.from(tbody.querySelectorAll('.user-row')).forEach((row) => {
@@ -2220,6 +2236,8 @@
                     currentRow = nextRow;
                     tbody.insertBefore(currentRow, tbody.children[index] || null);
                 } else if (currentRow.outerHTML !== nextRow.outerHTML) {
+                    const checked = currentRow.querySelector('.user-checkbox')?.checked;
+                    if (nextRow.querySelector('.user-checkbox')) nextRow.querySelector('.user-checkbox').checked = Boolean(checked);
                     currentRow.replaceWith(nextRow);
                     currentRow = nextRow;
                 }
@@ -2228,6 +2246,8 @@
             updateUsersHeaderFromDocument(parsed);
             markUsersPaginationLinks();
             resetUsersStatsSnapshot(region);
+            updateBulkActionsVisibilityDynamic();
+            restoreUsersScroll(position);
         } catch (error) {
             console.debug('Sincronização de usuários adiada:', error);
         }

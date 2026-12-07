@@ -2874,7 +2874,7 @@ def before_request():
     except Exception:
         pass  # Em caso de erro, continuar normalmente
     # Registrar visitante apenas para páginas principais (não admin, static, etc)
-    if request.method != 'HEAD' and request.endpoint and request.endpoint not in {'robots_txt', 'sitemap_xml', 'indexnow_key_file'} and not request.endpoint.startswith(('admin', 'static')):
+    if request.method != 'HEAD' and request.headers.get('X-Catalogue-Refresh') != '1' and request.endpoint and request.endpoint not in {'robots_txt', 'sitemap_xml', 'indexnow_key_file', 'api_public_content_version', 'api_site_settings'} and not request.endpoint.startswith(('admin', 'static')):
         log_visitor()
 
 @app.context_processor
@@ -6454,7 +6454,7 @@ def post(post_id):
         return redirect(canonical_path, code=301)
 
     # HEAD is a metadata probe, not a page view.
-    if request.method != 'HEAD':
+    if request.method != 'HEAD' and request.headers.get('X-Catalogue-Refresh') != '1':
         increment_post_views(post_id)
     related_posts = get_related_posts_for_post(post, limit=9)
     comments = Comment.query.filter_by(
@@ -6487,7 +6487,7 @@ def post_by_slug(category, slug):
         return redirect(canonical_path, code=301)
 
     # HEAD is a metadata probe, not a page view.
-    if request.method != 'HEAD':
+    if request.method != 'HEAD' and request.headers.get('X-Catalogue-Refresh') != '1':
         increment_post_views(post.id)
 
     # Obter posts relacionados baseados na categoria
@@ -7372,6 +7372,7 @@ def api_plan_prices():
 
 
 @app.route('/api/site-settings')
+@limiter.limit('1200 per hour; 30000 per day')
 def api_site_settings():
     """Snapshot público para sincronizar a aparência e os contatos sem reload."""
     response = jsonify({
@@ -7382,13 +7383,19 @@ def api_site_settings():
     return response
 
 
-@app.route('/api/public-content-version')
-def api_public_content_version():
+_public_version_lock = threading.Lock()
+_public_version_cache = (0.0, None)
+
+
+def _compute_public_content_version():
     """Versão compacta do acervo para atualizar páginas públicas sem recarregar o site."""
     posts_snapshot = [
         {
             'id': post.id,
             'title': post.title,
+            'downloads': post.downloads,
+            'date_posted': post.date_posted.isoformat() if post.date_posted else None,
+            'technical': [getattr(post, field, None) for field in POST_TECHNICAL_FIELDS],
             'content': post.content,
             'category_id': post.category_id,
             'category_str': post.category_str,
@@ -7438,16 +7445,32 @@ def api_public_content_version():
         }
         for item in Subcategory.query.order_by(Subcategory.id.asc()).all()
     ]
+    files_snapshot = [
+        (row.id, row.post_id, row.file_type, row.display_filename, row.extension,
+         row.file_size, row.sha256, bool(row.is_active), row.updated_at.isoformat() if row.updated_at else None)
+        for row in TechnicalFile.query.filter(TechnicalFile.post_id.isnot(None)).order_by(TechnicalFile.id).all()
+    ]
     raw_snapshot = json.dumps(
-        {'posts': posts_snapshot, 'categories': categories_snapshot, 'subcategories': subcategories_snapshot},
+        {'posts': posts_snapshot, 'categories': categories_snapshot, 'subcategories': subcategories_snapshot, 'files': files_snapshot},
         ensure_ascii=False,
         sort_keys=True,
         separators=(',', ':'),
     )
-    response = jsonify({
-        'success': True,
-        'version': hashlib.sha256(raw_snapshot.encode('utf-8')).hexdigest(),
-    })
+    return hashlib.sha256(raw_snapshot.encode('utf-8')).hexdigest()
+
+
+@app.route('/api/public-content-version')
+@limiter.limit('1200 per hour; 30000 per day')
+def api_public_content_version():
+    """Share the content fingerprint between polling clients, never user data."""
+    global _public_version_cache
+    with _public_version_lock:
+        now = time.monotonic()
+        cached_at, version = _public_version_cache
+        if app.testing or version is None or now - cached_at >= 3:
+            version = _compute_public_content_version()
+            _public_version_cache = (now, version)
+    response = jsonify({'success': True, 'version': version})
     response.headers['Cache-Control'] = 'no-store, max-age=0'
     return response
 

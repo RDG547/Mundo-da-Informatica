@@ -1126,3 +1126,7 @@ body.dark-mode .firmware-warning { color: #fde68a; background: rgba(202, 138, 4,
     opacity: 0.78;
     text-align: center;
 }
+
+/* File format and size are part of the download action. */
+.btn-download-primary { flex-wrap:wrap; min-width:0; overflow-wrap:anywhere; }
+.download-button-format { display:inline-block; font-size:.72rem; font-weight:700; border:1px solid currentColor; border-radius:6px; padding:2px 7px; opacity:.9; max-width:100%; }

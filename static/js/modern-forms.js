@@ -470,11 +470,12 @@ class ModernPostForm {
         const slugInput = document.getElementById('postSlug');
 
         if (titleInput && slugInput) {
-            titleInput.addEventListener('input', () => {
-                if (!slugInput.value) {
-                    slugInput.value = this.generateSlug(titleInput.value);
-                }
-            });
+            // Keep an empty slug automatic. Do not freeze the first typed letter.
+            const refreshPlaceholder = () => {
+                slugInput.placeholder = 'Automático: ' + this.generateSlug(titleInput.value.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+            };
+            titleInput.addEventListener('input', refreshPlaceholder);
+            refreshPlaceholder();
         }
     }
 

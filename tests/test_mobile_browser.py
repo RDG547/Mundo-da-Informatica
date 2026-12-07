@@ -480,3 +480,46 @@ def test_shared_dialog_and_favorite_lifecycle(browser_page, catalog):
     expect(page.locator('#floating-search-dialog')).to_be_visible()
     page.keyboard.press('Escape')
     expect(page.locator('#floating-search-dialog')).not_to_be_visible()
+
+
+def test_global_admin_confirmation_cancels_destructive_form(browser_page, client, catalog):
+    with app.app_context():
+        admin = User(username='confirm_admin', email='confirm-admin@example.test', password_hash='unused', role='admin', plan='free', is_active=True)
+        db.session.add(admin)
+        db.session.commit()
+        uid = admin.id
+    with client.session_transaction(base_url=ORIGIN) as session:
+        session['_user_id'] = str(uid)
+        session['_fresh'] = True
+    page = browser_page
+    ready(page, '/admin/posts')
+    page.evaluate("""() => {
+        window.__confirmRequests = 0;
+        const form = document.createElement('form');
+        form.dataset.mdiConfirmMessage = 'Excluir registro de teste?';
+        form.dataset.mdiConfirmTitle = 'Excluir registro?';
+        form.id = 'mdi-test-form';
+        form.innerHTML = '<button type="submit">Excluir registro</button>';
+        form.addEventListener('submit', event => {
+            // Capture the second, explicitly confirmed submission without sending a request.
+            if (form.dataset.testApproved === 'true') {
+                event.preventDefault();
+                window.__confirmRequests++;
+            }
+        });
+        document.body.appendChild(form);
+        form.requestSubmit();
+    }""")
+    dialog = page.locator('#adminConfirmModal')
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('[data-mdi-confirm-title]')).to_have_text('Excluir registro?')
+    page.keyboard.press('Escape')
+    expect(dialog).not_to_be_visible()
+    assert page.evaluate("window.__confirmRequests") == 0
+    page.evaluate("() => document.getElementById('mdi-test-form').requestSubmit()")
+    expect(dialog).to_be_visible()
+    # Remove the synthetic form before accepting, to exercise the detached-form guard.
+    page.evaluate("() => document.getElementById('mdi-test-form').remove()")
+    dialog.locator('[data-mdi-confirm-accept]').click()
+    expect(dialog).not_to_be_visible()
+    assert page.evaluate("window.__confirmRequests") == 0

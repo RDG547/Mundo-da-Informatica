@@ -6454,7 +6454,7 @@ def post(post_id):
         return redirect(canonical_path, code=301)
 
     # HEAD is a metadata probe, not a page view.
-    if request.method != 'HEAD':
+    if request.method != 'HEAD' and request.headers.get('X-Catalogue-Refresh') != '1':
         increment_post_views(post_id)
     related_posts = get_related_posts_for_post(post, limit=9)
     comments = Comment.query.filter_by(
@@ -6487,7 +6487,7 @@ def post_by_slug(category, slug):
         return redirect(canonical_path, code=301)
 
     # HEAD is a metadata probe, not a page view.
-    if request.method != 'HEAD':
+    if request.method != 'HEAD' and request.headers.get('X-Catalogue-Refresh') != '1':
         increment_post_views(post.id)
 
     # Obter posts relacionados baseados na categoria
@@ -7445,8 +7445,13 @@ def _compute_public_content_version():
         }
         for item in Subcategory.query.order_by(Subcategory.id.asc()).all()
     ]
+    files_snapshot = [
+        (row.id, row.post_id, row.file_type, row.display_filename, row.extension,
+         row.file_size, row.sha256, bool(row.is_active), row.updated_at.isoformat() if row.updated_at else None)
+        for row in TechnicalFile.query.filter(TechnicalFile.post_id.isnot(None)).order_by(TechnicalFile.id).all()
+    ]
     raw_snapshot = json.dumps(
-        {'posts': posts_snapshot, 'categories': categories_snapshot, 'subcategories': subcategories_snapshot},
+        {'posts': posts_snapshot, 'categories': categories_snapshot, 'subcategories': subcategories_snapshot, 'files': files_snapshot},
         ensure_ascii=False,
         sort_keys=True,
         separators=(',', ':'),

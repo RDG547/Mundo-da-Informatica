@@ -153,7 +153,7 @@
 
     <!-- Meta Pixel Code -->
     {% if meta_pixel_id %}
-    <script>
+    <script data-static-base-script="true">
     !function(f,b,e,v,n,t,s)
     {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
     n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -833,6 +833,7 @@
     
 
     <!-- Search Suggestions -->
+    <script src="{{ url_for('static', filename='js/favorites.js') }}" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/search-suggestions.js', v='20261207-search') }}" data-static-base-script="true"></script>
 
     <script data-static-base-script="true">
@@ -856,7 +857,7 @@
     </script>
 
     <!-- Dynamic Loading -->
-    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-search') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-nav2') }}" data-static-base-script="true"></script>
 
     <!-- Particles Animation -->
     {% if request.endpoint == 'home' %}<script src="{{ url_for('static', filename='js/particles.js') }}"></script>{% endif %}

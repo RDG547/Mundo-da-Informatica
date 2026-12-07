@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import sync_playwright, expect
-from app import app, db, Category, Post, User, Subcategory
+from app import app, db, Category, Post, User, Subcategory, Comment
 
 ORIGIN = 'https://mundodainformatica.com'
 
@@ -368,3 +368,65 @@ def test_search_pagination_and_shared_cards(browser_page, catalog, client):
     expect(page.locator('.search-results-section .post-card .download-btn').first).to_be_visible()
     expect(page.locator('.search-results-section .post-card h3 a').first).to_be_visible()
     expect(page.locator('.search-filters-hero .filter-btn.active')).to_have_attribute('aria-current', 'page')
+
+
+@pytest.mark.parametrize('width', [320, 1440])
+def test_search_navigation_styles_and_functions_without_reload(browser_page, catalog, width):
+    page = browser_page
+    page.set_viewport_size({'width':width,'height':844})
+    ready(page, '/')
+    page.evaluate("window.__navigationSmokeToken = 'same-document'")
+    page.locator('#floating-search-btn').click()
+    page.locator('#floating-search-input').fill('BIOS Lenovo')
+    page.locator('#floating-search-form button[type=submit]').click()
+    page.wait_for_url('**/pesquisa?*')
+    page.wait_for_function("() => !window.dynamicLoader.isLoading")
+    assert page.evaluate("window.__navigationSmokeToken") == 'same-document'
+    expect(page.locator('.search-results-section .post-card').first).to_be_visible()
+    assert page.locator('.search-filters-hero .filter-buttons').evaluate("(el) => ['flex','grid'].includes(getComputedStyle(el).display)")
+    no_overflow(page, 'dynamic search')
+    for path, selector in [('/planos', '.plans-section'), ('/login', '#loginForm'), ('/pesquisa?q=bios', '.search-results-section'), ('/categorias', '.category-showcase-card'), ('/', '#recent-posts-grid')]:
+        page.evaluate("(path) => window.dynamicLoader.loadPage(path)", path)
+        page.wait_for_function("() => !window.dynamicLoader.isLoading")
+        expect(page.locator(selector).first).to_be_visible()
+        assert page.evaluate("window.__navigationSmokeToken") == 'same-document'
+        no_overflow(page, path)
+    page.evaluate("() => window.dynamicLoader.loadPage('/pesquisa?q=bios')")
+    expect(page.locator('#search-input-results')).to_be_visible()
+    page.locator('#search-input-results').fill('Esquema')
+    expect(page.locator('#search-suggestions-results .suggestion-item').first).to_be_visible()
+    assert page.evaluate("typeof window.toggleFavorite === 'function'")
+
+
+def test_admin_comment_confirmation_layout_after_navigation(browser_page, client, catalog):
+    with app.app_context():
+        admin = User(username='comment_admin', email='comment-admin@example.test', password_hash='unused', role='admin', plan='free', is_active=True)
+        db.session.add(admin)
+        db.session.flush()
+        post = Post.query.first()
+        db.session.add(Comment(content='Comentário de teste', author_name='Autor', author_email='autor@example.test', post_id=post.id, status='pending'))
+        db.session.commit()
+        uid = admin.id
+    with client.session_transaction(base_url=ORIGIN) as session:
+        session['_user_id'] = str(uid)
+        session['_fresh'] = True
+    page = browser_page
+    ready(page, '/admin/posts')
+    page.evaluate("window.__navigationSmokeToken = 'same-document'")
+    page.evaluate("() => window.dynamicLoader.loadPage('/admin/comments')")
+    expect(page.locator('.comments-page-card .comment-row').first).to_be_visible()
+    assert page.evaluate("window.__navigationSmokeToken") == 'same-document'
+    for width in [320, 390, 1024, 1440]:
+        page.set_viewport_size({'width':width,'height':844})
+        row = page.locator('.comments-page-card .comment-row').first
+        buttons = row.locator('.action-buttons')
+        assert buttons.evaluate("(el) => getComputedStyle(el).flexDirection") == 'column'
+        for action, icon in [('approve', 'fa-check-circle'), ('reject', 'fa-ban'), ('delete', 'fa-trash-alt')]:
+            row.locator('.btn-' + action).click()
+            dialog = page.locator('#commentActionDialog')
+            expect(dialog).to_be_visible()
+            expect(dialog.locator('#commentActionAccept i')).to_have_class(re.compile(icon))
+            assert dialog.locator('.comment-action-footer').evaluate("(el) => getComputedStyle(el).justifyContent") == 'center'
+            assert dialog.bounding_box()['width'] <= width
+            dialog.locator('.comment-action-footer [data-comment-action-cancel]').click()
+            expect(dialog).not_to_be_visible()

@@ -23,10 +23,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
         init() {
             this.installReadyEventFallbacks();
             this.bindEvents();
-            if (!document.body.classList.contains('admin-page')) {
-                document.querySelectorAll('head link[rel="stylesheet"]:not([data-static-base-style])').forEach(link => link.dataset.dynamicPageStyle = 'true');
-                document.querySelectorAll('head style:not([data-static-base-style])').forEach(style => style.dataset.dynamicStyle = 'true');
-            }
+            document.querySelectorAll('head link[rel="stylesheet"]:not([data-static-base-style])').forEach(link => link.dataset.dynamicPageStyle = 'true');
+            document.querySelectorAll('style:not([data-static-base-style])').forEach(style => style.dataset.dynamicStyle = 'true');
             this.createLoadingIndicator();
             this.bindLoadingIndicatorBounds();
             this.handleBrowserNavigation();
@@ -187,9 +185,9 @@ if (typeof window.DynamicLoader !== 'undefined') {
             // Intercept form submissions
             document.addEventListener('submit', (e) => {
                 const form = e.target;
-                if (this.shouldInterceptForm(form)) {
+                if (!e.defaultPrevented && this.shouldInterceptForm(form)) {
                     e.preventDefault();
-                    this.submitForm(form);
+                    this.submitForm(form, e.submitter);
                 }
             });
         }
@@ -290,7 +288,9 @@ if (typeof window.DynamicLoader !== 'undefined') {
 
         shouldInterceptForm(form) {
             const action = form.action || window.location.href;
-            const actionPath = new URL(action, window.location.origin).pathname;
+            const target = new URL(action, window.location.origin);
+            if (target.origin !== location.origin || form.dataset.noDynamic === 'true' || form.method.toLowerCase() !== 'get') return false;
+            const actionPath = target.pathname;
 
             // No admin mantemos submit tradicional para evitar conflito com formulários complexos
             if (window.location.pathname.startsWith('/admin') || actionPath.startsWith('/admin')) return false;
@@ -334,10 +334,14 @@ if (typeof window.DynamicLoader !== 'undefined') {
             try {
                 const content = await this.fetchPageContent(url, { force });
 
+                const destination = new URL(content.responseUrl || url, location.href);
+                if (targetUrl.hash && !destination.hash) destination.hash = targetUrl.hash;
+                url = destination.href;
                 if (updateHistory) {
                     this.updateUrl(url);
                 } else {
                     this.currentUrl = url;
+                    if (location.href !== url) history.replaceState({url}, '', url);
                 }
 
                 await this.updatePage(content, url, { preserveScroll });
@@ -406,7 +410,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
             const doc = parser.parseFromString(html, 'text/html');
 
             // For admin pages, get the admin-content-wrapper
-            const isAdminPage = url.includes('/admin');
+            const responseUrl = response.url || new URL(url, location.href).href;
+            const isAdminPage = new URL(responseUrl).pathname.startsWith('/admin');
             let content;
 
             if (isAdminPage) {
@@ -414,14 +419,15 @@ if (typeof window.DynamicLoader !== 'undefined') {
             }
 
             if (!content) {
-                content = doc.querySelector('main') ||
-                    doc.querySelector('.main-content-container') ||
-                    doc.querySelector('.container') ||
-                    doc.body;
+                content = doc.querySelector('main.main-content-container');
+            }
+            if (!content || doc.body.classList.contains('admin-page') !== document.body.classList.contains('admin-page')) {
+                throw new Error('Response requires normal document navigation: ' + responseUrl);
             }
 
             const pageData = {
                 title: doc.title,
+                responseUrl,
                 content: content,
                 navigation: doc.querySelector('#primary-navigation')?.innerHTML || '',
                 head: {
@@ -452,11 +458,11 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 ),
                 inlineScripts: Array.from(doc.querySelectorAll('script:not([src])')).filter(script =>
                     !script.hasAttribute('data-static-base-script')
-                    && script.type !== 'application/json'
+                    && (!script.type || ['text/javascript','application/javascript','module'].includes(script.type))
                     && !content.contains(script)
                 ),
                 styles: Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).filter(style =>
-                    !style.hasAttribute('data-static-base-style')
+                    !style.hasAttribute('data-static-base-style') && !content.contains(style)
                 ),
                 inlineStyles: Array.from(doc.querySelectorAll('style')).filter(style =>
                     !style.hasAttribute('data-static-base-style') && !content.contains(style)
@@ -518,8 +524,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             this.updateHeadMetadata(pageData.head);
 
             // The outgoing page must not be painted with the incoming route's styles.
-            const publicRoot = !new URL(url, window.location.origin).pathname.startsWith('/admin')
-                ? document.querySelector('.main-content-container') : null;
+            const publicRoot = document.querySelector('.main-content-container, .admin-content-wrapper');
             if (publicRoot) { publicRoot.style.transition = 'none'; publicRoot.style.visibility = 'hidden'; }
             try {
             await this.loadPageStyles(url, pageData.styles);
@@ -556,11 +561,13 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 if (isAdminPage) {
                     // Instant update for admin
                     mainContainer.innerHTML = pageData.content.innerHTML;
+                    this.applyInlineStyles(pageData.inlineStyles);
                     await this.loadPageScripts(url, pageData.scripts);
                     this.executeInlineScripts(pageData.inlineScripts);
-                    this.applyInlineStyles(pageData.inlineStyles);
                     await this.executeContentScripts(mainContainer);
                     this.reinitializeComponents();
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    await this.waitForNextPaint();
                     if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
                 } else {
                     // Smooth transition for public pages
@@ -682,9 +689,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             }
 
             // Limpa TODOS os atributos de inicialização para permitir reinicialização
-            document.querySelectorAll('[data-suggestions-initialized]').forEach(el => {
-                el.removeAttribute('data-suggestions-initialized');
-            });
+            // Persistent controls retain their existing listeners.
             document.querySelectorAll('[data-faq-initialized]').forEach(el => {
                 el.removeAttribute('data-faq-initialized');
             });
@@ -714,7 +719,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 // Buscar todos os inputs de pesquisa
                 const searchInputs = document.querySelectorAll('input[name="q"], .search-bar input, #home-search-input');
                 searchInputs.forEach((input, idx) => {
-                    if (input && input.id) {
+                    if (input && input.id && !input.matches('#floating-search-input, #home-search-input, .category-search-input')) {
                         try {
                             new SearchSuggestions(`#${input.id}`);
                             console.log(`[DYNAMIC-LOADING] ✅ Search suggestions ${idx + 1} inicializado`);
@@ -881,77 +886,6 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         async loadPageStyles(url, styles) {
-            const path = new URL(url, window.location.origin).pathname;
-
-            if (!path.startsWith('/admin')) {
-                await this.syncDynamicStyles(styles);
-                await this.waitForNextPaint();
-                return;
-            }
-            // Reset all page-specific styles to print media (disabled)
-            const faqCSS = document.getElementById('faq-css');
-            const contactCSS = document.getElementById('contact-css');
-            const aboutCSS = document.getElementById('about-css');
-            const aboutPageCSS = document.getElementById('about-page-css');
-            const categoryCSS = document.getElementById('category-css');
-            const profileCSS = document.getElementById('profile-css');
-            const plansCSS = document.getElementById('plans-css');
-            const postDetailCSS = document.getElementById('post-detail-css');
-            const adminCSS = document.getElementById('admin-css');
-
-            const activatedStyles = [];
-
-            // Desativar todos os CSS específicos de página
-            if (faqCSS) faqCSS.media = 'print';
-            if (contactCSS) contactCSS.media = 'print';
-            if (aboutCSS) aboutCSS.media = 'print';
-            if (aboutPageCSS) aboutPageCSS.media = 'print';
-            if (categoryCSS) categoryCSS.media = 'print';
-            if (profileCSS) profileCSS.media = 'print';
-            if (plansCSS) plansCSS.media = 'print';
-            if (postDetailCSS) postDetailCSS.media = 'print';
-            if (adminCSS) adminCSS.media = 'print';
-
-            // Determine which page-specific CSS to activate based on URL
-            if ((path === '/faq' || path === '/solicitacoes') && faqCSS) {
-                faqCSS.media = 'all';
-                activatedStyles.push(faqCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 FAQ CSS ativado');
-            } else if ((path === '/contact' || path === '/contato') && contactCSS) {
-                contactCSS.media = 'all';
-                activatedStyles.push(contactCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 Contact CSS ativado');
-            } else if ((path === '/about' || path === '/sobre') && aboutCSS) {
-                aboutCSS.media = 'all';
-                activatedStyles.push(aboutCSS);
-                if (aboutPageCSS) aboutPageCSS.media = 'all';
-                if (aboutPageCSS) activatedStyles.push(aboutPageCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 About CSS ativado');
-            } else if ((path.startsWith('/categoria/') || path.startsWith('/subcategoria/') || path === '/categorias' || path === '/posts') && categoryCSS) {
-                categoryCSS.media = 'all';
-                activatedStyles.push(categoryCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 Category CSS ativado');
-            } else if (path.startsWith('/profile')) {
-                if (profileCSS) profileCSS.media = 'all';
-                if (profileCSS) activatedStyles.push(profileCSS);
-                if (adminCSS) adminCSS.media = 'all'; // Profile também usa admin.css
-                if (adminCSS) activatedStyles.push(adminCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 Profile CSS ativado');
-            } else if ((path === '/plans' || path === '/planos') && plansCSS) {
-                plansCSS.media = 'all';
-                activatedStyles.push(plansCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 Plans CSS ativado');
-            } else if (path.startsWith('/post/') || this.isPostPage(path)) {
-                if (postDetailCSS) postDetailCSS.media = 'all';
-                if (postDetailCSS) activatedStyles.push(postDetailCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 Post Detail CSS ativado');
-            } else if (path.startsWith('/admin')) {
-                if (adminCSS) adminCSS.media = 'all';
-                if (adminCSS) activatedStyles.push(adminCSS);
-                console.log('[DYNAMIC-LOADING] 🎨 Admin CSS ativado');
-            }
-
-            await Promise.all(activatedStyles.map((styleLink) => this.ensureStylesheetReady(styleLink)));
             await this.syncDynamicStyles(styles);
             await this.waitForNextPaint();
         }
@@ -969,6 +903,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     .map((script) => script.src)
             );
             const loadedDynamicUrls = new Set();
+            const reusableScripts = /\/(?:favorites\.js|home-search\.js|categories-search\.js|load-more-posts\.js|comments\.js|contact-page\.js|about-modal\.js|auth-particles\.js|stats-counter\.js|form-validation\.js)(?:\?|$)/;
+            this.loadedReusableScripts ||= new Set(Array.from(document.querySelectorAll('script[src]')).filter(script => reusableScripts.test(script.src) && !script.hasAttribute('data-dynamic-js')).map(script => script.src));
 
             for (const scriptElement of scripts) {
                 if (!scriptElement.src) {
@@ -976,12 +912,12 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 }
 
                 const normalizedSrc = new URL(scriptElement.src, window.location.origin).href;
-                if (baseScriptUrls.has(normalizedSrc) || loadedDynamicUrls.has(normalizedSrc)) {
+                if (baseScriptUrls.has(normalizedSrc) || loadedDynamicUrls.has(normalizedSrc) || (reusableScripts.test(normalizedSrc) && this.loadedReusableScripts.has(normalizedSrc))) {
                     continue;
                 }
                 loadedDynamicUrls.add(normalizedSrc);
 
-                await new Promise((resolve) => {
+                await new Promise((resolve, reject) => {
                     const script = document.createElement('script');
                     script.src = normalizedSrc;
                     script.async = false;
@@ -995,12 +931,14 @@ if (typeof window.DynamicLoader !== 'undefined') {
 
                     script.onload = () => {
                         console.log('Script loaded:', scriptElement.src);
+                        if (reusableScripts.test(normalizedSrc)) this.loadedReusableScripts.add(normalizedSrc);
                         resolve();
                     };
 
                     script.onerror = () => {
                         console.error('Failed to load script:', scriptElement.src);
-                        resolve();
+                        if (new URL(normalizedSrc).origin === location.origin) reject(new Error('Script unavailable: ' + normalizedSrc));
+                        else resolve();
                     };
 
                     document.body.appendChild(script);
@@ -1044,7 +982,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     style.setAttribute(attr.name, attr.value);
                 });
 
-                document.head.appendChild(style);
+                const dark = styleElement.closest('head') && document.querySelector('link[href*="/css/dark-mode.css"], link[href*="/css/mobile-responsive.css"]');
+                if (dark) document.head.insertBefore(style, dark); else document.head.appendChild(style);
             });
         }
 
@@ -1071,7 +1010,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     link.media = source.getAttribute('media') || 'all';
                     if (source.id) link.id = source.id;
                 }
-                if (publicPage && new URL(href).origin === location.origin && link.media !== 'print') {
+                if (new URL(href).origin === location.origin && link.media !== 'print') {
                     pending.push(this.waitForPublicStylesheet(link));
                 } else if (!link.hasAttribute('data-static-base-style')) {
                     pending.push(this.ensureStylesheetReady(link));
@@ -1401,60 +1340,12 @@ if (typeof window.DynamicLoader !== 'undefined') {
             });
         }
 
-        async submitForm(form) {
-            if (this.isLoading) return;
-
-            window.mdiCloseMobileNav?.();
-            this.isLoading = true;
-            this.showLoading();
-
-            try {
-                const formData = new FormData(form);
-                const response = await fetch(form.action || window.location.href, {
-                    method: form.method || 'POST',
-                    body: formData,
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                });
-
-                // Get the final URL (handles redirects)
-                const finalUrl = response.url;
-
-                // Parse response content
-                const html = await response.text();
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(html, 'text/html');
-
-                const content = {
-                    title: doc.title,
-                    content: doc.querySelector('main') || doc.querySelector('.container') || doc.body,
-                    scripts: Array.from(doc.querySelectorAll('script[src]')).filter(script =>
-                        !script.hasAttribute('data-static-base-script')
-                    ),
-                    inlineScripts: Array.from(doc.querySelectorAll('script:not([src])')).filter(script =>
-                        !script.hasAttribute('data-static-base-script') && script.type !== 'application/json'
-                    ),
-                    styles: Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).filter(style =>
-                        !style.hasAttribute('data-static-base-style')
-                    ),
-                    inlineStyles: Array.from(doc.querySelectorAll('style')).filter(style =>
-                        !style.hasAttribute('data-static-base-style')
-                    )
-                };
-
-                this.updateUrl(finalUrl);
-                // Update page with new content (whether it's the same page with errors or a new page)
-                await this.updatePage(content, finalUrl);
-
-            } catch (error) {
-                console.error('Error submitting form:', error);
-                // Fallback to normal form submission
-                form.submit();
-            } finally {
-                this.isLoading = false;
-                this.hideLoading();
-            }
+        async submitForm(form, submitter) {
+            const target = new URL(submitter?.hasAttribute('formaction') ? submitter.formAction : form.action || location.href, location.href);
+            const data = new FormData(form);
+            if (submitter?.name) data.append(submitter.name, submitter.value);
+            target.search = new URLSearchParams(data).toString();
+            return this.loadPage(target.href, { force: true });
         }
 
         createLoadingIndicator() {

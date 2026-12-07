@@ -2592,7 +2592,7 @@
         });
 
         // Ações em massa
-        document.getElementById('applyBulkAction').addEventListener('click', function() {
+        document.getElementById('applyBulkAction').addEventListener('click', async function() {
             const action = document.getElementById('bulkActionSelect').value;
             const selectedCategories = Array.from(document.querySelectorAll('.category-checkbox:checked')).map(cb => cb.value);
 
@@ -2608,7 +2608,7 @@
 
             // Confirmação para ações destrutivas
             if (action === 'delete') {
-                if (!confirm(`Tem certeza que deseja excluir ${selectedCategories.length} categorias?`)) {
+                if (!(await window.showAdminConfirm({title:'Confirmar ação',message:`Tem certeza que deseja excluir ${selectedCategories.length} categorias?`,intent:'danger',confirmLabel:'Excluir'}))) {
                     return;
                 }
             }

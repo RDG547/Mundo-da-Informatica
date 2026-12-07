@@ -602,7 +602,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
             if (this.isLoading) return false;
             const originalUrl = window.location.href;
             const scroll = window.scrollY;
-            this.isLoading = true;
+            let applying = false;
             try {
                 let url = originalUrl;
                 let data;
@@ -613,7 +613,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     url = new URL('/posts', window.location.origin).href;
                     data = await this.fetchPageContent(url, { force: true, background: true });
                 }
-                if (window.location.href !== originalUrl) return false;
+                if (window.location.href !== originalUrl || this.isLoading) return false;
                 // Keep forms, dialogs and their input intact if the visitor
                 // started interacting while the request was in flight.
                 const active = document.activeElement;
@@ -621,6 +621,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     document.body.style.overflow === 'hidden' ||
                     document.getElementById('multiDownloadModal')?.style.display === 'flex') return false;
                 if (refreshContent) {
+                    this.isLoading = true;
+                    applying = true;
                     if (url !== originalUrl) history.replaceState({url}, '', url);
                     this.currentUrl = url;
                     await this.updatePage(data, url, { preserveScroll: true });
@@ -639,7 +641,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 console.warn('Atualização do catálogo adiada', error);
                 return false;
             } finally {
-                this.isLoading = false;
+                if (applying) this.isLoading = false;
             }
         }
 

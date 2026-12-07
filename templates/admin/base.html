@@ -53,17 +53,17 @@
     </style>
 
     <!-- CSS -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-extras.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-sidebar.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-profile.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern-forms.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-responsive.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/realtime-chat.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-extras.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-sidebar.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-profile.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern-forms.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-responsive.css') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/realtime-chat.css') }}" data-static-base-style="true">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/project-dropdowns.css') }}" data-static-base-style="true">
 
     <!-- Adicionar tema atual -->
-    <script>
+    <script data-static-base-script="true">
         // Carregar tema salvo
         (function() {
             const savedTheme = localStorage.getItem('admin_theme') || 'light';
@@ -117,7 +117,7 @@
     <!-- Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.0/chart.min.js" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}" data-static-base-script="true"></script>
-    <script src="{{ url_for('static', filename='js/dynamic-loading.js') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-nav2') }}" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/admin.js') }}" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/modern-forms.js') }}" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/project-dropdowns.js') }}" data-static-base-script="true"></script>
@@ -187,7 +187,7 @@
     <script src="{{ url_for('static', filename='js/realtime-chat.js') }}" data-static-base-script="true"></script>
 
     <!-- Scroll to Top JS -->
-    <script>
+    <script data-static-base-script="true">
     (function() {
         const scrollBtn = document.getElementById('admin-scroll-top');
         if (!scrollBtn) return;
@@ -208,7 +208,7 @@
     })();
     </script>
 
-    <script>
+    <script data-static-base-script="true">
         // Inicializar notificações flash (apenas as que existem no carregamento da página)
         document.addEventListener('DOMContentLoaded', function() {
             // Capturar referências das notificações flash existentes no momento do carregamento

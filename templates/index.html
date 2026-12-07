@@ -135,7 +135,7 @@
                         {% endif %}
                         <span>{{ post.category_rel.name if post.category_rel else post.category_str }}</span>
                         {% set dl_files_badge = get_public_download_files(post) %}
-                        {% if dl_files_badge and dl_files_badge|length > 1 %}
+                        {% if dl_files_badge %}
                         <span class="download-types-badge" style="margin-left: 6px; background: rgba(var(--primary-rgb),0.15); color: var(--primary-color); padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600;">
                             {{ dl_files_badge|map(attribute='type')|join('/') }}
                         </span>
@@ -275,7 +275,7 @@
         var catSpan = e('span'); catSpan.textContent = post.category_str;
         catBar.appendChild(catIcon); catBar.appendChild(catSpan);
         var dlFiles = post.download_files || [];
-        if (dlFiles.length > 1) {
+        if (dlFiles.length) {
             var badge = e('span'); badge.className = 'download-types-badge';
             badge.style.cssText = 'margin-left:6px;background:rgba(var(--primary-rgb),0.15);color:var(--primary-color);padding:2px 8px;border-radius:10px;font-size:0.7rem;font-weight:600;';
             badge.textContent = dlFiles.map(function(f){return f.type}).join('/');

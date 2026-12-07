@@ -645,7 +645,7 @@
                 notify('Por favor, selecione pelo menos uma categoria.', 'warning');
                 return;
             }
-            if (action === 'delete' && !window.confirm(`Tem certeza que deseja excluir ${selected.length} categorias?`)) {
+            if (action === 'delete' && !(await window.showAdminConfirm({title:'Confirmar ação',message:`Tem certeza que deseja excluir ${selected.length} categorias?`,intent:'danger',confirmLabel:'Excluir'}))) {
                 return;
             }
 

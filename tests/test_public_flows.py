@@ -567,3 +567,48 @@ def test_custom_slug_is_used_on_create(client):
         assert post.slug == 'bios-personalizada'
         assert post.seo_title is None and post.seo_description is None
     assert client.get('/bios/bios-personalizada').status_code == 200
+
+
+def test_live_catalog_version_includes_downloads_metadata_and_category(client):
+    with app.app_context():
+        category = Category(name='BIOS', slug='bios', is_active=True, is_visible=True)
+        db.session.add(category)
+        db.session.flush()
+        post = Post(title='Live BIOS', content='Arquivo técnico', download_link='https://example.test/bios.bin',
+                    slug='live-bios', category_id=category.id, category_str='BIOS', is_active=True)
+        db.session.add(post)
+        db.session.commit()
+        post_id, category_id = post.id, category.id
+    def version():
+        response = client.get('/api/public-content-version')
+        assert response.status_code == 200
+        return response.get_json()['version']
+    before = version()
+    assert client.get('/bios/live-bios', headers={'X-Catalogue-Refresh': '1'}).status_code == 200
+    assert version() == before
+    with app.app_context():
+        post = db.session.get(Post, post_id)
+        assert not post.views
+        post.downloads = 1
+        db.session.commit()
+    after = version()
+    assert after != before
+    with app.app_context():
+        post = db.session.get(Post, post_id)
+        post.set_metadata('download_files', [
+            {'type': 'BIOS', 'url': 'https://example.test/bios.bin', 'format':'BIN'},
+            {'type': 'BIOS/EC', 'url': 'https://example.test/ec.rom', 'format':'ROM'},
+        ])
+        db.session.commit()
+    assert version() != after
+    import re
+    body = client.get('/bios/live-bios').get_data(as_text=True)
+    buttons = re.findall(r'<a[^>]*class="btn-download-primary download-btn"[^>]*>(.*?)</a>', body, re.S)
+    assert any('<span class="download-button-format">BIN</span>' in button for button in buttons)
+    assert any('<span class="download-button-format">ROM</span>' in button for button in buttons)
+    assert '<small>BIN</small>' not in body and '<small>ROM</small>' not in body
+    before = version()
+    with app.app_context():
+        db.session.get(Category, category_id).is_active = False
+        db.session.commit()
+    assert version() != before

@@ -88,11 +88,13 @@ window.SearchSuggestions = class SearchSuggestions {
         });
 
         // Hide suggestions when clicking outside
-        document.addEventListener('click', (e) => {
+        const outside = (e) => {
+            if (!this.input.isConnected) { document.removeEventListener('click', outside); this.hideSuggestions(); return; }
             if (!this.input.contains(e.target) && !this.suggestionsContainer.contains(e.target)) {
                 this.hideSuggestions();
             }
-        });
+        };
+        document.addEventListener('click', outside);
     }
 
     handleInput(value) {
@@ -131,7 +133,7 @@ window.SearchSuggestions = class SearchSuggestions {
             const response = await fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}&page=${page}`);
             if (!response.ok) throw new Error('Failed to fetch suggestions');
             const payload = await response.json();
-            if (version !== this.queryVersion || query !== this.input.value.trim()) return;
+            if (!this.input.isConnected || version !== this.queryVersion || query !== this.input.value.trim()) return;
             this.results = this.results.concat(payload.items || []);
             this.nextPage = page + 1;
             this.hasMore = Boolean(payload.has_more);

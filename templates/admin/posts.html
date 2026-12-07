@@ -1184,7 +1184,7 @@
         bindPostsSelectionHandlers();
 
         // Bulk actions
-        document.getElementById('applyBulkAction')?.addEventListener('click', function () {
+        document.getElementById('applyBulkAction')?.addEventListener('click', async function () {
             const action = document.getElementById('bulkActionSelect').value;
             const checkedBoxes = document.querySelectorAll('.post-checkbox:checked');
 
@@ -1195,7 +1195,7 @@
 
             const postIds = Array.from(checkedBoxes).map(cb => cb.value);
 
-            if (confirm(`Tem certeza que deseja ${action} ${postIds.length} posts?`)) {
+            if (await window.showAdminConfirm({title:'Confirmar ação',message:`Tem certeza que deseja ${action} ${postIds.length} posts?`,intent:'warning',confirmLabel:'Confirmar'})) {
                 // Here you would make an AJAX call to perform the bulk action
                 console.log('Bulk action:', action, 'Posts:', postIds);
             }
@@ -1269,11 +1269,11 @@
 
         // Duplicate post functionality
         document.querySelectorAll('.btn-duplicate').forEach(btn => {
-            btn.addEventListener('click', function (e) {
+            btn.addEventListener('click', async function (e) {
                 e.preventDefault();
                 const postId = this.getAttribute('data-post-id');
 
-                if (confirm('Deseja duplicar este post?')) {
+                if (await window.showAdminConfirm({title:'Confirmar ação',message:'Deseja duplicar este post?',intent:'primary',confirmLabel:'Duplicar'})) {
                     // Criar um formulário para enviar via POST
                     const form = document.createElement('form');
                     form.method = 'POST';

@@ -12,28 +12,34 @@
         const cancel = dialog.querySelectorAll('[data-mdi-confirm-cancel]');
         if (!accept) return null;
         let pending = null;
-        function finish() {
+        function finish(result = dialog.returnValue === 'confirm') {
             const active = pending;
             pending = null;
             if (!active) return;
             if (active.focus?.isConnected) active.focus.focus({preventScroll:true});
-            active.resolve(dialog.returnValue === 'confirm');
+            active.resolve(result);
         }
-        accept.addEventListener('click', () => dialog.close('confirm'));
-        cancel.forEach(button => button.addEventListener('click', () => dialog.close('cancel')));
+        function close(result) {
+            if (!dialog.open) return;
+            dialog.close(result ? 'confirm' : 'cancel');
+            finish(result);
+        }
+        accept.addEventListener('click', () => close(true));
+        cancel.forEach(button => button.addEventListener('click', () => close(false)));
         dialog.addEventListener('click', event => {
             if (event.target !== dialog) return;
             const box = dialog.getBoundingClientRect();
-            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close('cancel');
+            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(false);
         });
         dialog.addEventListener('cancel', event => {
             event.preventDefault();
-            dialog.close('cancel');
+            close(false);
         });
-        dialog.addEventListener('close', finish);
+        dialog.addEventListener('close', () => { if (!dialog.open) finish(); });
         const controller = {
             show(options = {}) {
-                if (!dialog.isConnected || dialog.open || pending) return Promise.resolve(false);
+                if (!dialog.isConnected || dialog.open) return Promise.resolve(false);
+                if (pending) finish();
                 const intent = Object.hasOwn(icons, options.intent) ? options.intent : 'primary';
                 dialog.dataset.intent = intent;
                 dialog.querySelector('[data-mdi-confirm-title]').textContent = options.title || 'Confirmar ação';

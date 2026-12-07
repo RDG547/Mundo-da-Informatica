@@ -325,6 +325,9 @@ if (typeof window.DynamicLoader !== 'undefined') {
             }
             const previousScrollPosition = preserveScroll ? window.scrollY : 0;
 
+            // Close before fetching a new route, not on late pageLoaded events.
+            // Background refreshes must not interrupt an open drawer.
+            if (!force || updateHistory) window.mdiCloseMobileNav?.();
             this.isLoading = true;
             this.showLoading();
 
@@ -523,7 +526,11 @@ if (typeof window.DynamicLoader !== 'undefined') {
             // Categorias e subcategorias administradas também entram ao vivo no menu.
             const navigation = document.querySelector('#primary-navigation');
             if (navigation && pageData.navigation && navigation.innerHTML !== pageData.navigation) {
-                navigation.innerHTML = pageData.navigation;
+                if (typeof window.mdiReplaceNavigation === 'function') {
+                    window.mdiReplaceNavigation(navigation, pageData.navigation);
+                } else {
+                    navigation.innerHTML = pageData.navigation;
+                }
             }
 
             // Find main content container
@@ -1347,6 +1354,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
         async submitForm(form) {
             if (this.isLoading) return;
 
+            window.mdiCloseMobileNav?.();
             this.isLoading = true;
             this.showLoading();
 

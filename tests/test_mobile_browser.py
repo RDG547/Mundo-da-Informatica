@@ -90,6 +90,41 @@ def test_navigation_touch(browser_page,catalog):
     page.keyboard.press('Escape')
     assert menu.get_attribute('aria-expanded') == 'false'
 
+def test_reopened_mobile_menu_survives_delayed_navigation(browser_page,catalog):
+    page = browser_page
+    ready(page, '/')
+    # Pause the real async route update after the URL changes, reproducing
+    # the timing race independently of network or runner speed.
+    page.evaluate("""() => {
+        const loader = window.dynamicLoader;
+        const original = loader.loadPageStyles.bind(loader);
+        loader.loadPageStyles = async (...args) => {
+            await new Promise(resolve => { window.releaseNavUpdate = resolve; });
+            return original(...args);
+        };
+    }""")
+    menu = page.locator('.mobile-menu-toggle')
+    group = page.locator('[data-nav-group="categories"]')
+    menu.click()
+    group.click()
+    page.locator('#primary-navigation .dropdown-item-main').filter(has_text='Esquemas').click()
+    page.wait_for_url('**/categoria/esquemas')
+    page.wait_for_function("() => typeof window.releaseNavUpdate === 'function'")
+    expect(menu).to_have_attribute('aria-expanded', 'false')
+    page.set_viewport_size({'width':1024,'height':768})
+    menu.click()
+    group.click()
+    expect(group).to_have_attribute('aria-expanded', 'true')
+    page.evaluate("window.releaseNavUpdate()")
+    page.wait_for_function("() => window.dynamicLoader.isLoading === false")
+    expect(menu).to_have_attribute('aria-expanded', 'true')
+    expect(group).to_have_attribute('aria-expanded', 'true')
+    expect(page.locator('#primary-navigation .dropdown.active > .dropdown-menu')).to_be_visible()
+    assert page.evaluate("document.documentElement.classList.contains('mdi-nav-open')")
+    page.keyboard.press('Escape')
+    expect(menu).to_have_attribute('aria-expanded', 'false')
+
+
 def test_desktop_mobile_styles_inactive(browser_page,catalog):
     page=browser_page
     page.set_viewport_size({'width':1440,'height':900})

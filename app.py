@@ -9170,7 +9170,7 @@ def _serialize_posts(posts_list, favorite_post_ids):
             cat_icon = icon_map[post.category_str]
 
         content_text = Markup(post.content or '').striptags()
-        short_text = Markup(post.short_description or post.content or '').striptags()
+        short_text = Markup(getattr(post, 'short_description', None) or post.content or '').striptags()
         posts_data.append({
             'id': post.id,
             'title': post.title,

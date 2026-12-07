@@ -93,6 +93,18 @@ function initializeCategoriesSearch() {
     searchInput.dataset.categoriesSearchInitialized = 'true';
 
     let debounceTimer = null;
+    let suggestionVersion = 0, suggestionPage = 1, suggestionItems = [], suggestionHasMore = false, suggestionLoading = false;
+    suggestionsDropdown.addEventListener('scroll', () => {
+        if (suggestionHasMore && suggestionsDropdown.scrollHeight - suggestionsDropdown.scrollTop - suggestionsDropdown.clientHeight < 80) {
+            fetchSuggestions(searchInput.value.trim(), true);
+        }
+    });
+    suggestionsDropdown.addEventListener('click', event => {
+        if (event.target.closest('[data-suggestion-more]')) {
+            event.preventDefault();
+            fetchSuggestions(searchInput.value.trim(), true);
+        }
+    });
     let selectedIndex = -1;
 
     // Prevent form submission and show suggestions instead
@@ -124,6 +136,9 @@ function initializeCategoriesSearch() {
     // Handle input typing
     searchInput.addEventListener('input', function(e) {
         const query = e.target.value.trim();
+        suggestionVersion++;
+        suggestionHasMore = false;
+        suggestionLoading = false;
 
         // Clear previous timer
         if (debounceTimer) {
@@ -186,24 +201,36 @@ function initializeCategoriesSearch() {
     });
 
     // Fetch suggestions from API
-    async function fetchSuggestions(query) {
+    async function fetchSuggestions(query, append = false) {
+        if (!query || (append && (suggestionLoading || !suggestionHasMore))) return;
+        if (!append) {
+            suggestionPage = 1;
+            suggestionItems = [];
+            suggestionHasMore = false;
+        }
+        const version = ++suggestionVersion;
+        const page = suggestionPage;
+        suggestionLoading = true;
         try {
-            // Check if we should filter by category
+            let url = `/api/search/suggestions?q=${encodeURIComponent(query)}&page=${page}`;
             const categoryFilter = searchInput.getAttribute('data-category');
-            let url = `/api/search/suggestions?q=${encodeURIComponent(query)}`;
-
-            if (categoryFilter) {
-                url += `&category=${encodeURIComponent(categoryFilter)}`;
-            }
-
+            if (categoryFilter) url += `&category=${encodeURIComponent(categoryFilter)}`;
             const response = await fetch(url);
             if (!response.ok) throw new Error('Failed to fetch suggestions');
-
             const data = await response.json();
-            displaySuggestions(data);
+            if (version !== suggestionVersion || query !== searchInput.value.trim()) return;
+            suggestionItems = suggestionItems.concat(data.items || []);
+            suggestionPage = page + 1;
+            suggestionHasMore = Boolean(data.has_more);
+            const scroll = append ? suggestionsDropdown.scrollTop : 0;
+            displaySuggestions(suggestionItems);
+            suggestionsDropdown.scrollTop = scroll;
         } catch (error) {
+            if (version !== suggestionVersion) return;
             console.error('Error fetching suggestions:', error);
-            hideSuggestions();
+            if (!append) hideSuggestions();
+        } finally {
+            if (version === suggestionVersion) suggestionLoading = false;
         }
     }
 
@@ -219,7 +246,7 @@ function initializeCategoriesSearch() {
         suggestions.forEach((item, index) => {
             // Use icon from API or determine from type
             const icon = item.icon || getCategoryIcon(item.type);
-            const itemType = item.type === 'category' ? 'Categoria' : 'Post';
+            const itemType = ({category:'Categoria',post:'Post',board:'Placa',datasheet:'Datasheet'})[item.type] || 'Post';
             const description = item.description || '';
 
             html += `
@@ -239,6 +266,7 @@ function initializeCategoriesSearch() {
             `;
         });
 
+        if (suggestionHasMore) html += '<button type="button" class="suggestion-load-more" data-suggestion-more>Carregar mais resultados</button>';
         suggestionsDropdown.innerHTML = html;
         suggestionsDropdown.style.display = 'block';
         selectedIndex = -1;
@@ -274,6 +302,10 @@ function initializeCategoriesSearch() {
 
     // Hide suggestions dropdown
     function hideSuggestions() {
+        suggestionVersion++;
+        suggestionHasMore = false;
+        suggestionLoading = false;
+        clearTimeout(debounceTimer);
         suggestionsDropdown.style.display = 'none';
         suggestionsDropdown.innerHTML = '';
         selectedIndex = -1;

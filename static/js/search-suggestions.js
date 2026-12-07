@@ -10,7 +10,7 @@ if (typeof window.SearchSuggestions !== 'undefined') {
 window.SearchSuggestions = class SearchSuggestions {
     constructor(inputSelector, suggestionsSelector) {
         this.input = document.querySelector(inputSelector);
-        this.suggestionsContainer = document.querySelector(suggestionsSelector);
+        this.suggestionsContainer = suggestionsSelector ? document.querySelector(suggestionsSelector) : this.input?.parentElement?.querySelector('.search-suggestions-dropdown, .search-suggestions');
 
         if (!this.input) {
             return;
@@ -20,9 +20,16 @@ window.SearchSuggestions = class SearchSuggestions {
             return;
         }
 
+        if (this.input.dataset.sharedSuggestionsBound === 'true') return;
+        this.input.dataset.sharedSuggestionsBound = 'true';
         this.createSuggestionsContainer();
         this.bindEvents();
         this.debounceTimer = null;
+        this.queryVersion = 0;
+        this.results = [];
+        this.nextPage = 1;
+        this.hasMore = false;
+        this.loading = false;
     }
 
     createSuggestionsContainer() {
@@ -62,11 +69,17 @@ window.SearchSuggestions = class SearchSuggestions {
             }
         });
 
-        this.input.addEventListener('blur', (e) => {
-            // Delay hiding to allow clicking on suggestions
-            setTimeout(() => {
-                this.hideSuggestions();
-            }, 200);
+        this.suggestionsContainer.addEventListener('scroll', () => {
+            const box = this.suggestionsContainer;
+            if (this.hasMore && box.scrollHeight - box.scrollTop - box.clientHeight < 80) {
+                this.fetchSuggestions(this.input.value.trim(), true);
+            }
+        });
+        this.suggestionsContainer.addEventListener('click', event => {
+            if (event.target.closest('[data-suggestion-more]')) {
+                event.preventDefault();
+                this.fetchSuggestions(this.input.value.trim(), true);
+            }
         });
 
         // Handle keyboard navigation
@@ -84,6 +97,9 @@ window.SearchSuggestions = class SearchSuggestions {
 
     handleInput(value) {
         const query = value.trim();
+        this.queryVersion++;
+        this.hasMore = false;
+        this.loading = false;
 
         // Clear previous timer
         if (this.debounceTimer) {
@@ -101,14 +117,33 @@ window.SearchSuggestions = class SearchSuggestions {
         }, 200);  // Reduzido de 300 para 200ms
     }
 
-    async fetchSuggestions(query) {
+    async fetchSuggestions(query, append = false) {
+        if (!query || (append && (this.loading || !this.hasMore))) return;
+        if (!append) {
+            this.results = [];
+            this.nextPage = 1;
+            this.hasMore = false;
+        }
+        const version = ++this.queryVersion;
+        const page = this.nextPage;
+        this.loading = true;
         try {
-            const response = await fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}`);
-            const suggestions = await response.json();
-            this.displaySuggestions(suggestions);
+            const response = await fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}&page=${page}`);
+            if (!response.ok) throw new Error('Failed to fetch suggestions');
+            const payload = await response.json();
+            if (version !== this.queryVersion || query !== this.input.value.trim()) return;
+            this.results = this.results.concat(payload.items || []);
+            this.nextPage = page + 1;
+            this.hasMore = Boolean(payload.has_more);
+            const scroll = append ? this.suggestionsContainer.scrollTop : 0;
+            this.displaySuggestions(this.results);
+            this.suggestionsContainer.scrollTop = scroll;
         } catch (error) {
+            if (version !== this.queryVersion) return;
             console.error('Error fetching suggestions:', error);
-            this.hideSuggestions();
+            if (!append) this.hideSuggestions();
+        } finally {
+            if (version === this.queryVersion) this.loading = false;
         }
     }
 
@@ -125,20 +160,21 @@ window.SearchSuggestions = class SearchSuggestions {
                 ? suggestion.file_types.filter(Boolean).join('/')
                 : '';
             html += `
-                <div class="suggestion-item ${typeClass}" data-index="${index}" data-url="${suggestion.url}">
+                <div class="suggestion-item ${typeClass}" data-index="${index}" data-url="${this.escapeHtml(suggestion.url)}">
                     ${this.renderSuggestionLeading(suggestion)}
                     <div class="suggestion-content">
                         <div class="suggestion-title">${this.highlightQuery(suggestion.title, this.input.value)}</div>
                         ${fileTypes ? `<span class="suggestion-file-types">${this.escapeHtml(fileTypes)}</span>` : ''}
-                        <div class="suggestion-description">${suggestion.description}</div>
+                        <div class="suggestion-description">${this.escapeHtml(suggestion.description)}</div>
                     </div>
                     <div class="suggestion-type">
-                        ${suggestion.type === 'category' ? 'Categoria' : 'Post'}
+                        ${({category:'Categoria',post:'Post',board:'Placa',datasheet:'Datasheet'})[suggestion.type] || 'Post'}
                     </div>
                 </div>
             `;
         });
 
+        if (this.hasMore) html += '<button type="button" class="suggestion-load-more" data-suggestion-more>Carregar mais resultados</button>';
         this.suggestionsContainer.innerHTML = html;
         this.suggestionsContainer.style.display = 'block';
 
@@ -209,13 +245,14 @@ window.SearchSuggestions = class SearchSuggestions {
                     }
                 } else {
                     // Submit the form normally
-                    this.input.closest('form').submit();
+                    this.input.closest('form').requestSubmit();
                 }
                 break;
 
             case 'Escape':
                 this.hideSuggestions();
-                this.input.blur();
+                if (this.input.closest('dialog[open]')) this.input.closest('dialog[open]').close();
+                else this.input.blur();
                 break;
         }
     }
@@ -225,6 +262,7 @@ window.SearchSuggestions = class SearchSuggestions {
         const items = this.suggestionsContainer.querySelectorAll('.suggestion-item');
         if (items[index]) {
             items[index].classList.add('active');
+            items[index].scrollIntoView({block:'nearest'});
         }
     }
 
@@ -236,10 +274,10 @@ window.SearchSuggestions = class SearchSuggestions {
     }
 
     highlightQuery(text, query) {
-        if (!query) return text;
+        if (!query) return this.escapeHtml(text);
 
         const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-        return text.replace(regex, '<mark>$1</mark>');
+        return String(text || '').split(regex).map((part, index) => index % 2 ? '<mark>' + this.escapeHtml(part) + '</mark>' : this.escapeHtml(part)).join('');
     }
 
     escapeHtml(value) {
@@ -252,6 +290,10 @@ window.SearchSuggestions = class SearchSuggestions {
     }
 
     hideSuggestions() {
+        this.queryVersion++;
+        clearTimeout(this.debounceTimer);
+        this.hasMore = false;
+        this.loading = false;
         this.suggestionsContainer.style.display = 'none';
         this.suggestionsContainer.innerHTML = '';
     }
@@ -287,7 +329,7 @@ function initializeSearchSuggestions() {
         const otherSearchInputs = document.querySelectorAll('input[name="q"]:not([data-suggestions-initialized]):not(#home-search-input)');
         otherSearchInputs.forEach(input => {
             if (input.id) {
-                new window.SearchSuggestions(`#${input.id}`, null);
+                new window.SearchSuggestions(`#${input.id}`, input.id === "search-input-results" ? "#search-suggestions-results" : null);
                 input.setAttribute('data-suggestions-initialized', 'true');
             }
         });

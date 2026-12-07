@@ -340,3 +340,31 @@ def test_floating_search_suggestions_and_scroll_position(browser_page, catalog, 
     expect(dialog).not_to_be_visible()
     expect(trigger).to_be_focused()
     no_overflow(page, 'floating search')
+
+
+def test_search_pagination_and_shared_cards(browser_page, catalog, client):
+    with app.app_context():
+        category = Category.query.filter_by(name='BIOS').one()
+        for i in range(35):
+            db.session.add(Post(title=f'BIOS LotePesquisa {i:02}', content='Arquivo técnico.', download_link='https://example.test/bios.bin', category_rel=category, category_str='BIOS', slug=f'bios-lotepesquisa-{i}', is_active=True))
+        db.session.commit()
+    first = client.get('/api/search/suggestions?q=LotePesquisa&page=1').get_json()
+    second = client.get('/api/search/suggestions?q=LotePesquisa&page=2').get_json()
+    assert len(first['items']) == 30 and first['has_more']
+    assert len(second['items']) == 5 and not second['has_more']
+    assert len({item['url'] for item in first['items'] + second['items']}) == 35
+    page = browser_page
+    ready(page, '/')
+    page.locator('#floating-search-btn').click()
+    dialog = page.locator('#floating-search-dialog')
+    dialog.locator('#floating-search-input').fill('LotePesquisa')
+    expect(dialog.locator('.suggestion-item')).to_have_count(30)
+    dialog.locator('#floating-search-suggestions').evaluate("(el) => { el.scrollTop = el.scrollHeight; }")
+    expect(dialog.locator('.suggestion-item')).to_have_count(35)
+    page.keyboard.press('Escape')
+    expect(dialog).not_to_be_visible()
+    ready(page, '/pesquisa?q=LotePesquisa&filter=posts')
+    expect(page.locator('.search-results-section .post-card')).to_have_count(35)
+    expect(page.locator('.search-results-section .post-card .download-btn').first).to_be_visible()
+    expect(page.locator('.search-results-section .post-card h3 a').first).to_be_visible()
+    expect(page.locator('.search-filters-hero .filter-btn.active')).to_have_attribute('aria-current', 'page')

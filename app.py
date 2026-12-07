@@ -7312,7 +7312,12 @@ def search():
         except IntegrityError:
             db.session.rollback()
 
+    favorite_post_ids = set()
+    if current_user.is_authenticated and posts:
+        favorite_post_ids = {row.post_id for row in Favorite.query.filter_by(user_id=current_user.id).all()}
+
     return render_template('search.html',
+                         favorite_post_ids=favorite_post_ids,
                          posts=posts,
                          categories=categories,
                          components=components,
@@ -9231,13 +9236,30 @@ def api_post(post_id):
 def search_suggestions():
     query = request.args.get('q', '').strip()
     category = request.args.get('category', '').strip()
-    max_suggestions = 10
+    # Keep the legacy array contract for other clients; interactive search uses pages.
+    paged = 'page' in request.args
+    page = max(1, request.args.get('page', 1, type=int))
+    max_suggestions = 30 if paged else 10
+    offset = (page - 1) * max_suggestions
+    total_matches = 0
+    remaining = max_suggestions
+
+    def take_page(items):
+        nonlocal offset, total_matches, remaining
+        total_matches += len(items)
+        if not paged:
+            return items
+        skipped = min(offset, len(items))
+        offset -= skipped
+        selected = items[skipped:skipped + remaining]
+        remaining -= len(selected)
+        return selected
 
     debug_log(f" Search query: '{query}', category: '{category}'")  # DEBUG
 
     if not query or len(query) < 1:
         debug_log(" Query too short or empty")  # DEBUG
-        return jsonify([])
+        return jsonify({'items': [], 'has_more': False, 'page': page} if paged else [])
 
     suggestions = []
 
@@ -9251,7 +9273,7 @@ def search_suggestions():
 
         categories = [
             cat
-            for _score, _name, cat in sorted(scored_categories, key=lambda item: (item[0], item[1]))[:2]
+            for _score, _name, cat in (take_page(sorted(scored_categories, key=lambda item: (item[0], item[1]))) if paged else sorted(scored_categories, key=lambda item: (item[0], item[1]))[:2])
         ]
 
         for cat in categories:
@@ -9271,7 +9293,7 @@ def search_suggestions():
             )
             if score is not None:
                 scored_boards.append((score, board.board_code.casefold(), board))
-        for _score, _code, board in sorted(scored_boards, key=lambda entry: (entry[0], entry[1]))[:2]:
+        for _score, _code, board in (take_page(sorted(scored_boards, key=lambda entry: (entry[0], entry[1]))) if paged else sorted(scored_boards, key=lambda entry: (entry[0], entry[1]))[:2]):
             suggestions.append({
                 'type': 'board',
                 'title': board.board_code,
@@ -9289,7 +9311,7 @@ def search_suggestions():
             )
             if score is not None:
                 scored_components.append((score, component.part_number.casefold(), component))
-        for _score, _part, component in sorted(scored_components, key=lambda entry: (entry[0], entry[1]))[:3]:
+        for _score, _part, component in (take_page(sorted(scored_components, key=lambda entry: (entry[0], entry[1]))) if paged else sorted(scored_components, key=lambda entry: (entry[0], entry[1]))[:3]):
             suggestions.append({
                 'type': 'datasheet',
                 'title': component.part_number,
@@ -9310,14 +9332,12 @@ def search_suggestions():
             scored_posts.append((score, -sort_date.toordinal(), post.title.casefold(), post))
 
     remaining_slots = max(max_suggestions - len(suggestions), 0)
+    ranked_posts = sorted(scored_posts, key=lambda item: (item[0], item[1], item[2], item[3].id))
     posts = [
-        post
-        for _score, _date, _title, post in sorted(scored_posts, key=lambda item: (item[0], item[1], item[2]))[:remaining_slots]
+        post for _score, _date, _title, post in
+        (take_page(ranked_posts) if paged else ranked_posts[:remaining_slots])
     ]
 
-    # Verificar total de posts ativos no banco
-    total_active_posts = Post.query.filter_by(is_active=True).count()
-    debug_log(f" Total active posts in database: {total_active_posts}")  # DEBUG
     debug_log(f" Returning {len(posts)} suggestions")  # DEBUG
 
     for post in posts:
@@ -9368,6 +9388,8 @@ def search_suggestions():
         seen_suggestions.add(key)
         unique_suggestions.append(item)
 
+    if paged:
+        return jsonify({'items': unique_suggestions, 'page': page, 'has_more': page * max_suggestions < total_matches})
     return jsonify(unique_suggestions[:max_suggestions])
 
 

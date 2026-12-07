@@ -339,7 +339,7 @@
 </div>
 
 <!-- Confirmação de moderação no padrão visual do painel -->
-<dialog id="commentActionDialog" aria-labelledby="commentActionTitle" aria-describedby="commentActionMessage">
+<dialog class="mdi-dialog" id="commentActionDialog" aria-labelledby="commentActionTitle" aria-describedby="commentActionMessage">
     <div class="comment-action-header">
         <h3 id="commentActionTitle">Confirmar ação</h3>
         <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel aria-label="Fechar"><i class="fas fa-times" aria-hidden="true"></i></button>
@@ -707,8 +707,7 @@
     .comments-page-card .author-avatar { flex-shrink:0; }
     .comments-page-card .admin-card-footer,.comments-page-card .bulk-actions,.comments-page-card .pagination-container { flex-wrap:wrap; gap:10px; min-width:0; }
     .comment-details > div { min-width:0; overflow-wrap:anywhere; }
-    #commentActionDialog { position:fixed; inset:0; margin:auto; width:min(460px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:0; box-sizing:border-box; overflow:auto; border:1px solid var(--admin-border-color); border-radius:var(--admin-border-radius,14px); background:var(--admin-card-bg); color:var(--admin-text); box-shadow:0 20px 60px rgba(0,0,0,.3); }
-    #commentActionDialog::backdrop { background:rgba(0,0,0,.6); }
+    #commentActionDialog { --mdi-dialog-width:460px; --mdi-dialog-border:var(--admin-border-color); --mdi-dialog-radius:var(--admin-border-radius,14px); padding:0; }
     .comment-action-header,.comment-action-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:16px 20px; }
     .comment-action-header { border-bottom:1px solid var(--admin-border-color); }
     .comment-action-header { position:relative; justify-content:center; min-height:64px; padding:16px 56px; text-align:center; }

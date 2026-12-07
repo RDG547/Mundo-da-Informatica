@@ -339,18 +339,18 @@
 </div>
 
 <!-- Confirmação de moderação no padrão visual do painel -->
-<dialog class="mdi-dialog" id="commentActionDialog" aria-labelledby="commentActionTitle" aria-describedby="commentActionMessage">
-    <div class="comment-action-header">
-        <h3 id="commentActionTitle">Confirmar ação</h3>
-        <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel aria-label="Fechar"><i class="fas fa-times" aria-hidden="true"></i></button>
+<dialog class="mdi-dialog mdi-confirm" id="commentActionDialog" aria-labelledby="commentActionTitle" aria-describedby="commentActionMessage">
+    <div class="comment-action-header mdi-confirm-header">
+        <h3 id="commentActionTitle" data-mdi-confirm-title>Confirmar ação</h3>
+        <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel data-mdi-confirm-cancel aria-label="Fechar"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
-    <div class="comment-action-body">
-        <div class="comment-action-icon"><i class="fas fa-info-circle" aria-hidden="true"></i></div>
-        <p id="commentActionMessage"></p>
+    <div class="comment-action-body mdi-confirm-body">
+        <div class="comment-action-icon mdi-confirm-icon"><i class="fas fa-info-circle" data-mdi-confirm-icon aria-hidden="true"></i></div>
+        <p id="commentActionMessage" data-mdi-confirm-message></p>
     </div>
-    <div class="comment-action-footer">
-        <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel><i class="fas fa-times" aria-hidden="true"></i><span>Cancelar</span></button>
-        <button type="button" class="btn-admin btn-admin-primary" id="commentActionAccept"><i class="fas fa-check" aria-hidden="true"></i><span>Confirmar</span></button>
+    <div class="comment-action-footer mdi-confirm-footer">
+        <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel data-mdi-confirm-cancel data-mdi-confirm-focus><i class="fas fa-times" aria-hidden="true"></i><span>Cancelar</span></button>
+        <button type="button" class="btn-admin btn-admin-primary" id="commentActionAccept" data-mdi-confirm-accept><i class="fas fa-check" aria-hidden="true"></i><span>Confirmar</span></button>
     </div>
 </dialog>
 
@@ -707,25 +707,6 @@
     .comments-page-card .author-avatar { flex-shrink:0; }
     .comments-page-card .admin-card-footer,.comments-page-card .bulk-actions,.comments-page-card .pagination-container { flex-wrap:wrap; gap:10px; min-width:0; }
     .comment-details > div { min-width:0; overflow-wrap:anywhere; }
-    #commentActionDialog { --mdi-dialog-width:460px; --mdi-dialog-border:var(--admin-border-color); --mdi-dialog-radius:var(--admin-border-radius,14px); padding:0; }
-    .comment-action-header,.comment-action-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:16px 20px; }
-    .comment-action-header { border-bottom:1px solid var(--admin-border-color); }
-    .comment-action-header { position:relative; justify-content:center; min-height:64px; padding:16px 56px; text-align:center; }
-    .comment-action-header h3 { margin:0; font-size:1.15rem; font-weight:700; overflow-wrap:anywhere; }
-    .comment-action-header [data-comment-action-cancel] { position:absolute; right:12px; top:50%; transform:translateY(-50%); width:36px; height:36px; padding:0; display:grid; place-items:center; }
-    .comment-action-body { padding:24px 20px; text-align:center; overflow-wrap:anywhere; }
-    .comment-action-body p { margin:12px 0 0; }
-    .comment-action-icon { display:grid; place-items:center; margin:auto; width:60px; height:60px; border-radius:50%; font-size:1.6rem; background:var(--admin-hover-bg); color:var(--admin-primary); }
-    #commentActionDialog[data-intent="danger"] .comment-action-icon { color:var(--admin-danger); }
-    #commentActionDialog[data-intent="warning"] .comment-action-icon { color:var(--admin-warning); }
-    #commentActionDialog[data-intent="success"] .comment-action-icon { color:var(--admin-success); }
-    .comment-action-footer { justify-content:center; border-top:1px solid var(--admin-border-color); padding:16px 20px 20px; }
-    .comment-action-footer .btn-admin { display:inline-flex; justify-content:center; align-items:center; gap:8px; flex:1 1 130px; max-width:185px; min-height:44px; text-align:center; white-space:normal; }
-    .comment-action-body p { line-height:1.6; max-width:350px; margin:16px auto 0; }
-    #commentActionDialog[data-intent="danger"] .comment-action-icon { background:rgba(239,68,68,.12); }
-    #commentActionDialog[data-intent="warning"] .comment-action-icon { background:rgba(245,158,11,.13); }
-    #commentActionDialog[data-intent="success"] .comment-action-icon { background:rgba(34,197,94,.13); }
-    @media(max-width:360px) { .comment-action-footer .btn-admin { max-width:none; flex-basis:100%; } }
     @media (max-width:700px) {
         .comments-page-card .filter-controls { justify-content:stretch; }
         .comments-page-card .search-bar-advanced { flex-basis:100%; }
@@ -747,8 +728,6 @@
         if (!commentsTableBody || commentsTableBody.dataset.commentsPageInitialized === 'true') return;
         commentsTableBody.dataset.commentsPageInitialized = 'true';
 
-        const actionDialog = document.getElementById('commentActionDialog');
-        const actionAccept = document.getElementById('commentActionAccept');
         function confirmCommentAction(action, message) {
             const options = {
                 approve: ['Aprovar', 'success', 'fa-check-circle'],
@@ -756,33 +735,13 @@
                 delete: ['Excluir', 'danger', 'fa-trash-alt'],
                 spam: ['Marcar como spam', 'warning', 'fa-exclamation-triangle']
             }[action];
-            if (!options || !actionDialog || actionDialog.open) return Promise.resolve(false);
+            if (!options) return Promise.resolve(false);
             const [label, intent, icon] = options;
-            actionDialog.dataset.intent = intent;
-            actionDialog.querySelector('#commentActionTitle').textContent = label + ' comentário(s)?';
-            actionDialog.querySelector('#commentActionMessage').textContent = message;
-            actionDialog.querySelector('.comment-action-icon i').className = 'fas ' + icon;
-            actionAccept.querySelector('span').textContent = label;
-            actionAccept.querySelector('i').className = 'fas ' + icon;
-            actionAccept.className = 'btn-admin btn-admin-' + intent;
-            const previousFocus = document.activeElement;
-            return new Promise(resolve => {
-                actionDialog.returnValue = 'cancel';
-                actionDialog.addEventListener('close', () => {
-                    previousFocus?.focus({preventScroll:true});
-                    resolve(actionDialog.returnValue === 'confirm');
-                }, {once:true});
-                actionDialog.showModal();
-                actionDialog.querySelector('.comment-action-footer [data-comment-action-cancel]').focus();
-            });
+            return window.MdiConfirm.bind(document.getElementById('commentActionDialog'))?.show({
+                title: label + ' comentário(s)?', message, intent, icon,
+                confirmLabel: label, confirmIcon: icon
+            }) ?? Promise.resolve(false);
         }
-        actionAccept?.addEventListener('click', () => actionDialog.close('confirm'));
-        actionDialog?.querySelectorAll('[data-comment-action-cancel]').forEach(button => {
-            button.addEventListener('click', () => actionDialog.close('cancel'));
-        });
-        actionDialog?.addEventListener('click', event => {
-            if (event.target === actionDialog) actionDialog.close('cancel');
-        });
 
         // Enhanced Comments Management
 

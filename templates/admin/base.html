@@ -115,7 +115,23 @@
         </div>
     </div>
 
+<dialog class="mdi-dialog mdi-confirm" id="adminConfirmModal" aria-labelledby="adminConfirmTitle" aria-describedby="adminConfirmMessage">
+    <div class="admin-confirm-header mdi-confirm-header">
+        <h3 id="adminConfirmTitle" data-mdi-confirm-title>Confirmar ação</h3>
+        <button type="button" class="btn-admin btn-admin-outline" data-mdi-confirm-cancel aria-label="Fechar"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <div class="admin-confirm-body mdi-confirm-body">
+        <div class="admin-confirm-icon mdi-confirm-icon"><i class="fas fa-info-circle" data-mdi-confirm-icon aria-hidden="true"></i></div>
+        <p id="adminConfirmMessage" data-mdi-confirm-message></p>
+    </div>
+    <div class="admin-confirm-footer mdi-confirm-footer">
+        <button type="button" class="btn-admin btn-admin-outline" data-admin-confirm-cancel data-mdi-confirm-cancel data-mdi-confirm-focus><i class="fas fa-times" aria-hidden="true"></i><span>Cancelar</span></button>
+        <button type="button" class="btn-admin btn-admin-primary" id="adminConfirmAccept" data-mdi-confirm-accept><i class="fas fa-check" aria-hidden="true"></i><span>Confirmar</span></button>
+    </div>
+</dialog>
+
     <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/mdi-confirm.js', v='20261207') }}" data-static-base-script="true"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.0/chart.min.js" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}" data-static-base-script="true"></script>
     <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-design1') }}" data-static-base-script="true"></script>

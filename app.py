@@ -7372,6 +7372,7 @@ def api_plan_prices():
 
 
 @app.route('/api/site-settings')
+@limiter.limit('1200 per hour; 30000 per day')
 def api_site_settings():
     """Snapshot público para sincronizar a aparência e os contatos sem reload."""
     response = jsonify({
@@ -7382,13 +7383,19 @@ def api_site_settings():
     return response
 
 
-@app.route('/api/public-content-version')
-def api_public_content_version():
+_public_version_lock = threading.Lock()
+_public_version_cache = (0.0, None)
+
+
+def _compute_public_content_version():
     """Versão compacta do acervo para atualizar páginas públicas sem recarregar o site."""
     posts_snapshot = [
         {
             'id': post.id,
             'title': post.title,
+            'downloads': post.downloads,
+            'date_posted': post.date_posted.isoformat() if post.date_posted else None,
+            'technical': [getattr(post, field, None) for field in POST_TECHNICAL_FIELDS],
             'content': post.content,
             'category_id': post.category_id,
             'category_str': post.category_str,
@@ -7444,10 +7451,21 @@ def api_public_content_version():
         sort_keys=True,
         separators=(',', ':'),
     )
-    response = jsonify({
-        'success': True,
-        'version': hashlib.sha256(raw_snapshot.encode('utf-8')).hexdigest(),
-    })
+    return hashlib.sha256(raw_snapshot.encode('utf-8')).hexdigest()
+
+
+@app.route('/api/public-content-version')
+@limiter.limit('1200 per hour; 30000 per day')
+def api_public_content_version():
+    """Share the content fingerprint between polling clients, never user data."""
+    global _public_version_cache
+    with _public_version_lock:
+        now = time.monotonic()
+        cached_at, version = _public_version_cache
+        if app.testing or version is None or now - cached_at >= 3:
+            version = _compute_public_content_version()
+            _public_version_cache = (now, version)
+    response = jsonify({'success': True, 'version': version})
     response.headers['Cache-Control'] = 'no-store, max-age=0'
     return response
 

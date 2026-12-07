@@ -34,6 +34,8 @@ import urllib.error
 import stripe
 from stripe import error as stripe_error
 from typing import Any, Mapping, Optional, Tuple, cast
+from types import SimpleNamespace
+from post_seo import post_seo, audit_posts
 from xml.sax.saxutils import escape as xml_escape
 
 # Para compatibilidade, criar alias
@@ -2881,7 +2883,7 @@ def utility_processor():
     def get_image_url(image_path, folder='profiles', default='default.jpg'):
         return get_image_url_for_response(image_path, folder=folder, default=default)
 
-    return dict(get_image_url=get_image_url, get_category_icon=get_category_icon)
+    return dict(get_image_url=get_image_url, get_category_icon=get_category_icon, post_seo=post_seo)
 
 @app.context_processor
 def inject_admin_data():
@@ -9747,6 +9749,73 @@ def admin_duplicate_post(post_id):
         flash(f'Erro ao duplicar o post: {str(e)}', 'error')
         return redirect(url_for('admin_posts'))
 
+def _available_post_slug(value):
+    base = generate_slug(str(value or ''))[:230].strip('-') or 'recurso-tecnico'
+    candidate = base
+    counter = 1
+    while Post.query.filter_by(slug=candidate).first():
+        candidate = f'{base}-{counter}'
+        counter += 1
+    return candidate
+
+
+@app.route('/admin/posts/seo-preview', methods=['POST'])
+@login_required
+@editor_required
+@limiter.limit('180 per hour')
+def admin_post_seo_preview():
+    form = request.form
+    post_id = form.get('post_id', type=int)
+    existing = db.session.get(Post, post_id) if post_id else None
+    if post_id and existing is None:
+        abort(404)
+    category_id = form.get('category_id', type=int) or form.get('category', type=int)
+    category = db.session.get(Category, category_id) if category_id else None
+    category_name = category.name if category else 'Sem categoria'
+    fields = ('title', 'content', 'seo_title', 'seo_description', *POST_TECHNICAL_FIELDS)
+    values = {field: form.get(field, getattr(existing, field, '') if existing else '')
+              for field in fields}
+    # Apply the same field lengths as the save paths.
+    for field, limit in (('seo_title', 100), ('seo_description', 200)):
+        values[field] = (values[field] or '').strip()[:limit]
+    for field in POST_TECHNICAL_FIELDS:
+        values[field] = sanitize_input(str(values[field] or '').strip()[:2000 if field in ('compatibility', 'technical_notes') else 160])
+    try:
+        files = normalize_download_files(form.get('download_files'))
+    except ValueError:
+        files = []
+    if files:
+        values['file_type'] = '/'.join(dict.fromkeys(item['type'] for item in files))[:80]
+        values['file_extension'] = '/'.join(dict.fromkeys(item['format'].upper() for item in files if item['format']))[:30]
+    slug = existing.slug if existing else _available_post_slug(form.get('slug') or values['title'])
+    preview = SimpleNamespace(**values, category_str=category_name, category_rel=category,
+                              slug=slug, id=post_id)
+    url = _absolute_public_url(_post_public_path(preview))
+    site_name = SiteConfig.get_value('site_name', 'Mundo da Informática')
+    return jsonify({**post_seo(preview, site_name), 'url': url})
+
+
+@app.route('/admin/posts/seo-audit')
+@login_required
+@editor_required
+def admin_post_seo_audit():
+    posts = Post.query.filter_by(is_active=True).order_by(Post.id.asc()).all()
+    rows = audit_posts(posts, SiteConfig.get_value('site_name', 'Mundo da Informática'))
+    issues = [row for row in rows if row['issues']]
+    counts = {}
+    for row in issues:
+        for issue in row['issues']:
+            counts[issue] = counts.get(issue, 0) + 1
+    page = max(1, request.args.get('page', 1, type=int))
+    pages = max(1, math.ceil(len(issues) / 30))
+    page = min(page, pages)
+    return render_template('admin/seo_audit.html', title='Auditoria SEO',
+                           total=len(rows), total_issues=len(issues), counts=counts,
+                           auto_titles=sum(row['meta']['title_auto'] for row in rows),
+                           auto_descriptions=sum(row['meta']['description_auto'] for row in rows),
+                           rows=issues[(page - 1)*30:page*30], page=page, pages=pages)
+
+
 @app.route('/admin/posts/<int:post_id>/data')
 @login_required
 @editor_required
@@ -9784,6 +9853,8 @@ def admin_post_data(post_id):
         'tags': post.tags,
         'seo_title': post.seo_title,
         'seo_description': post.seo_description,
+        'slug': post.slug,
+        'public_url': _absolute_public_url(_post_public_path(post)),
         'custom_metadata': post.get_metadata() or {},
         **technical_data,
     })
@@ -9858,15 +9929,8 @@ def admin_update_post(post_id):
             'is_active': post.is_active
         }
 
-        # Se o título mudou, gerar novo slug
-        if post.title != title:
-            base_slug = generate_slug(title)
-            slug = base_slug
-            counter = 1
-            while Post.query.filter_by(slug=slug).filter(Post.id != post_id).first():
-                slug = f"{base_slug}-{counter}"
-                counter += 1
-            post.slug = slug
+        # Preserve published URLs even if the title is edited. The slug route
+        # already redirects a previous category path to the canonical category.
 
         category = Category.query.get(int(category_id)) if category_id else None
         subcategory_item = Subcategory.query.get(int(subcategory_id)) if subcategory_id else None
@@ -9885,9 +9949,12 @@ def admin_update_post(post_id):
         post.is_active = is_active
         if is_active and post.scheduled_publication and post.scheduled_publication.status == 'pending':
             post.scheduled_publication.status = 'cancelled'
-        post.tags = tags or None
-        post.seo_title = seo_title or None
-        post.seo_description = seo_description or None
+        if 'tags' in request.form:
+            post.tags = tags or None
+        if 'seo_title' in request.form:
+            post.seo_title = seo_title[:100] or None
+        if 'seo_description' in request.form:
+            post.seo_description = seo_description[:200] or None
         post.date_updated = datetime.utcnow()
         apply_post_technical_form(post, request.form, preserve_missing=True)
 
@@ -11847,6 +11914,7 @@ def admin_create_post():
                     'tags': tags,
                     'seo_title': seo_title,
                     'seo_description': seo_description,
+                    'slug': request.form.get('slug', ''),
                     'featured': featured,
                     'status': publication_status,
                     'publish_date': request.form.get('publish_date', ''),
@@ -11938,13 +12006,8 @@ def admin_create_post():
         if not image_url:
             image_url = 'post-placeholder.svg'
 
-        # Gerar slug único para o post
-        base_slug = generate_slug(title)
-        slug = base_slug
-        counter = 1
-        while Post.query.filter_by(slug=slug).first():
-            slug = f"{base_slug}-{counter}"
-            counter += 1
+        # Custom slug is accepted at creation only. Published slugs stay stable.
+        slug = _available_post_slug(request.form.get('slug') or title)
 
         # Criar novo post
         new_post = Post(
@@ -11960,8 +12023,8 @@ def admin_create_post():
             author_id=current_user.id,
             is_active=publication_status == 'published',
             tags=tags or None,
-            seo_title=seo_title or None,
-            seo_description=seo_description or None,
+            seo_title=seo_title[:100] or None,
+            seo_description=seo_description[:200] or None,
             slug=slug
         )
 

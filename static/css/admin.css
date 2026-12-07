@@ -1135,7 +1135,7 @@ body.modal-open {
 
 .admin-table th,
 .admin-table td {
-    padding: 1rem;
+    padding: var(--mdi-table-cell-padding, 1rem);
     text-align: left;
     border-bottom: 1px solid var(--admin-border-color);
 }
@@ -1339,7 +1339,7 @@ body.modal-open {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.75rem 1.5rem;
+    padding: var(--mdi-button-padding, .75rem 1.5rem);
     border-radius: 8px;
     font-weight: 600;
     font-size: 0.95rem;
@@ -1347,7 +1347,7 @@ body.modal-open {
     cursor: pointer;
     border: none;
     text-decoration: none;
-    gap: 0.5rem;
+    gap: var(--mdi-space-sm, 8px);
 }
 
 .btn-admin i {
@@ -1464,7 +1464,7 @@ body.modal-open {
 
 /* Formulários */
 .form-group {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--mdi-field-gap, 1.5rem);
 }
 
 .form-group label {
@@ -1477,14 +1477,14 @@ body.modal-open {
 .form-control {
     display: block;
     width: 100%;
-    padding: 0.75rem 1rem;
-    font-size: 1rem;
+    padding: var(--mdi-control-padding, .75rem 1rem);
+    font-size: var(--mdi-control-font-size, 1rem);
     line-height: 1.5;
     color: var(--admin-text);
     background-color: var(--admin-card-bg);
     background-clip: padding-box;
     border: 1px solid var(--admin-border-color);
-    border-radius: 8px;
+    border-radius: var(--mdi-control-radius-base, 8px);
     transition: var(--admin-transition);
 }
 
@@ -1498,7 +1498,7 @@ body.modal-open {
     display: block;
     width: 100%;
     padding: 0.75rem 2.5rem 0.75rem 1rem;
-    font-size: 1rem;
+    font-size: var(--mdi-control-font-size, 1rem);
     line-height: 1.5;
     color: var(--admin-text);
     background-color: var(--admin-card-bg);
@@ -1507,7 +1507,7 @@ body.modal-open {
     background-position: right 1rem center;
     background-size: 16px 12px;
     border: 1px solid var(--admin-border-color);
-    border-radius: 8px;
+    border-radius: var(--mdi-control-radius-base, 8px);
     appearance: none;
     transition: var(--admin-transition);
 }
@@ -1742,7 +1742,7 @@ body.modal-open {
 }
 
 .modal-body {
-    padding: 1.5rem;
+    padding: var(--mdi-panel-padding, 1.5rem);
 }
 
 .modal-footer {
@@ -2386,7 +2386,7 @@ body.modal-open {
 }
 
 .modal-body {
-    padding: 1.5rem;
+    padding: var(--mdi-panel-padding, 1.5rem);
 }
 
 .form-actions {

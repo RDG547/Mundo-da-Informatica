@@ -1,0 +1,63 @@
+/* Native confirmation controller shared across administrative routes. */
+(() => {
+    'use strict';
+    if (window.MdiConfirm) return;
+    const controllers = new WeakMap();
+    const icons = {primary:'fa-info-circle',success:'fa-check-circle',warning:'fa-exclamation-circle',danger:'fa-exclamation-triangle'};
+    const safeIcon = (value, fallback) => /^fa-[a-z0-9-]+$/.test(value || '') ? value : fallback;
+    function bind(dialog) {
+        if (!dialog) return null;
+        if (controllers.has(dialog)) return controllers.get(dialog);
+        const accept = dialog.querySelector('[data-mdi-confirm-accept]');
+        const cancel = dialog.querySelectorAll('[data-mdi-confirm-cancel]');
+        if (!accept) return null;
+        let pending = null;
+        function finish() {
+            const active = pending;
+            pending = null;
+            if (!active) return;
+            if (active.focus?.isConnected) active.focus.focus({preventScroll:true});
+            active.resolve(dialog.returnValue === 'confirm');
+        }
+        accept.addEventListener('click', () => dialog.close('confirm'));
+        cancel.forEach(button => button.addEventListener('click', () => dialog.close('cancel')));
+        dialog.addEventListener('click', event => {
+            if (event.target !== dialog) return;
+            const box = dialog.getBoundingClientRect();
+            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close('cancel');
+        });
+        dialog.addEventListener('cancel', event => {
+            event.preventDefault();
+            dialog.close('cancel');
+        });
+        dialog.addEventListener('close', finish);
+        const controller = {
+            show(options = {}) {
+                if (!dialog.isConnected || dialog.open || pending) return Promise.resolve(false);
+                const intent = Object.hasOwn(icons, options.intent) ? options.intent : 'primary';
+                dialog.dataset.intent = intent;
+                dialog.querySelector('[data-mdi-confirm-title]').textContent = options.title || 'Confirmar ação';
+                dialog.querySelector('[data-mdi-confirm-message]').textContent = options.message || 'Deseja continuar?';
+                dialog.querySelector('[data-mdi-confirm-icon]').className = 'fas ' + safeIcon(options.icon, icons[intent]);
+                accept.querySelector('span').textContent = options.confirmLabel || 'Confirmar';
+                accept.querySelector('i').className = 'fas ' + safeIcon(options.confirmIcon, 'fa-check');
+                accept.className = 'btn-admin btn-admin-' + intent;
+                return new Promise(resolve => {
+                    pending = {resolve, focus:document.activeElement};
+                    dialog.returnValue = 'cancel';
+                    try {
+                        dialog.showModal();
+                        dialog.querySelector('[data-mdi-confirm-focus]')?.focus();
+                    } catch (error) {
+                        pending = null;
+                        resolve(false);
+                    }
+                });
+            }
+        };
+        controllers.set(dialog, controller);
+        return controller;
+    }
+    window.MdiConfirm = Object.freeze({bind});
+    window.showAdminConfirm = options => bind(document.getElementById('adminConfirmModal'))?.show(options) ?? Promise.resolve(false);
+})();

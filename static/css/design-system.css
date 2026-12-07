@@ -9,6 +9,15 @@
     --mdi-space-lg: 16px;
     --mdi-space-xl: 24px;
     --mdi-touch-target: 44px;
+    --mdi-control-radius-base: 8px;
+    --mdi-control-padding: .75rem 1rem;
+    --mdi-button-padding: .75rem 1.5rem;
+    --mdi-field-gap: 1.5rem;
+    --mdi-control-font-size: 1rem;
+    --mdi-table-cell-padding: 1rem;
+    --mdi-panel-padding: 1.5rem;
+    --mdi-focus-ring: 0 0 0 3px rgba(58,134,255,.2);
+    --mdi-control-border: rgba(0,0,0,.1);
     --mdi-radius-control: 10px;
     --mdi-radius-panel: 16px;
     --mdi-dialog-margin: 12px;
@@ -22,6 +31,8 @@
     --mdi-focus-color: var(--admin-primary,#3a86ff);
     --mdi-surface: var(--admin-card-bg,#fff);
     --mdi-text: var(--admin-text,#333);
+    --mdi-control-border: var(--admin-border-color);
+    --mdi-focus-ring: 0 0 0 .2rem rgba(58,134,255,.25);
 }
 .mdi-dialog {
     position: fixed;
@@ -62,4 +73,31 @@
 }
 @media (prefers-reduced-motion:reduce) {
     .mdi-dialog, .post-card-actions > .btn { animation:none!important; transition:none!important; }
+}
+
+/* Shared interaction foundations. Existing semantic selectors are the public API. */
+:where(.form-group input,.form-group textarea,.form-control,.form-select,.modern-input,.modern-select) { box-sizing:border-box; min-width:0; max-width:100%; }
+:where(.btn,.btn-admin,.btn-action,.form-control,.form-select,.modern-input,.modern-select,.modal-close,.close-modal,.project-select-trigger):focus-visible { outline:2px solid var(--mdi-focus-color); outline-offset:2px; }
+:where(.table-responsive,.admin-table-container,.mdi-mobile-table) { min-width:0; max-width:100%; }
+:where(.modal-content,.modal-container,.site-confirm-dialog,.site-pix-dialog,.favorite-modal-content,.feature-modal-content,.dl-modal-content) { box-sizing:border-box; }
+@media (max-width:991px) {
+    .admin-page .admin-table-container,.admin-page .table-responsive,.plans-comparison { max-width:100%; min-width:0; overflow-x:auto!important; -webkit-overflow-scrolling:touch; }
+    .mdi-mobile-table { display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+}
+@media (max-width:767px) {
+    :where(.main-content-container,.admin-content,.modal,.modal-overlay,.site-pix-dialog,.site-confirm-dialog) :where(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) { font-size:16px!important; max-width:100%; min-width:0; }
+    .filter-buttons,.post-actions,.download-card-actions,.profile-actions,.hero-actions,.no-results-actions,.section-header,.posts-header,.results-section-header { flex-wrap:wrap; min-width:0; gap:8px; }
+    .site-pix-overlay,.site-confirm-overlay,.modal,.modal-overlay,.favorite-modal,.feature-modal,#multiDownloadModal,.download-limit-modal { padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))!important; overflow-y:auto!important; overscroll-behavior:contain; box-sizing:border-box; }
+    .site-pix-dialog,.site-confirm-dialog,.modal-content,.modal-container,.favorite-modal-content,.feature-modal-content,#multiDownloadModal > div,.download-limit-modal > div,.dl-modal-content { box-sizing:border-box; width:100%!important; max-width:100%!important; min-width:0!important; max-height:calc(100vh - 24px)!important; max-height:calc(100dvh - 24px)!important; overflow-y:auto!important; overscroll-behavior:contain; }
+    .modal-content,.modal-container { margin:0 auto!important; }
+    .modal-content > form,.modal-container > form,.site-pix-shell { min-height:0; min-width:0; max-width:100%; }
+    .modal-body,.site-pix-shell { min-height:0; overflow-y:auto; }
+    .modal-footer,.modal-actions,.site-confirm-actions,.site-pix-actions,.download-limit-actions,.favorite-modal-buttons { flex-wrap:wrap; gap:10px; }
+    .modal-footer > button,.modal-actions > button,.site-confirm-actions > button,.site-pix-actions > button,.download-limit-actions > a,.download-limit-actions > button { flex:1 1 130px; min-height:var(--mdi-touch-target); white-space:normal; }
+    .modal-close,.close-modal,.feature-modal-close,.site-confirm-close,.site-pix-close,.chat-close-btn { min-width:var(--mdi-touch-target)!important; min-height:var(--mdi-touch-target)!important; display:inline-flex; align-items:center; justify-content:center; }
+    .project-select,.project-select-trigger,.project-select-current { min-width:0!important; max-width:100%!important; }
+    .project-select-trigger,.project-select-option { min-height:var(--mdi-touch-target); }
+    .admin-page .form-row,.admin-page .form-grid,.admin-page .tracking-info-grid { grid-template-columns:minmax(0,1fr)!important; flex-wrap:wrap; min-width:0; }
+    .home-pagination,.pagination-nav,.pagination-container { flex-wrap:wrap; gap:6px; }
+    .site-pix-overlay,.site-confirm-overlay,.favorite-modal,.feature-modal,.modal-overlay,.modal,#multiDownloadModal,.download-limit-modal { z-index:50000!important; }
 }

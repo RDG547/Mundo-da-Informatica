@@ -181,16 +181,12 @@
                                 <a href="#" class="btn-action btn-view" title="Visualizar" data-comment-id="{{ comment.id }}">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                {% if comment.status != 'approved' %}
-                                <a href="#" class="btn-action btn-approve" title="Aprovar" data-comment-id="{{ comment.id }}">
+                                <a href="#" class="btn-action btn-approve" title="Aprovar" data-comment-id="{{ comment.id }}" {% if comment.status == 'approved' %}style="display:none"{% endif %}>
                                     <i class="fas fa-check"></i>
                                 </a>
-                                {% endif %}
-                                {% if comment.status != 'rejected' %}
-                                <a href="#" class="btn-action btn-reject" title="Rejeitar" data-comment-id="{{ comment.id }}">
+                                <a href="#" class="btn-action btn-reject" title="Rejeitar" data-comment-id="{{ comment.id }}" {% if comment.status == 'rejected' %}style="display:none"{% endif %}>
                                     <i class="fas fa-ban"></i>
                                 </a>
-                                {% endif %}
                                 <a href="{{ url_for('post', post_id=comment.post_id) }}?reply_to={{ comment.id }}#commentForm" class="btn-action btn-reply" title="Responder" data-comment-id="{{ comment.id }}" target="_blank" rel="noopener">
                                     <i class="fas fa-reply"></i>
                                 </a>
@@ -700,15 +696,52 @@
             window.location.href = '/admin/comments/export';
         };
 
-        async function refreshCommentsPanel() {
-            const loader = typeof window.ensureDynamicLoader === 'function'
-                ? window.ensureDynamicLoader()
-                : null;
-            if (loader && typeof loader.refreshCurrentPage === 'function') {
-                await loader.refreshCurrentPage();
-                return;
-            }
-            window.location.reload();
+        function applyCommentChanges(data) {
+            const scroll = window.scrollY;
+            const containers = Array.from(document.querySelectorAll('.table-responsive,.admin-content,.admin-content-wrapper'))
+                .map(el => [el, el.scrollLeft, el.scrollTop]);
+            const ids = new Set((data.processed_ids || [data.comment_id]).map(String));
+            const status = data.status || data.action;
+            document.querySelectorAll('.comment-row').forEach(row => {
+                if (!ids.has(row.dataset.id)) return;
+                if (status === 'delete') {
+                    row.remove();
+                    return;
+                }
+                const labels = {approved:['badge-success','fa-check-circle','Aprovado'],
+                    rejected:['badge-danger','fa-times-circle','Rejeitado'],
+                    pending:['badge-warning','fa-clock','Pendente']};
+                if (!labels[status]) return;
+                row.dataset.status = status;
+                row.classList.toggle('pending-row', status === 'pending');
+                row.classList.toggle('rejected-row', status === 'rejected');
+                const badge = row.querySelector('.status-cell .badge');
+                if (badge) {
+                    const [cls, icon, label] = labels[status];
+                    badge.className = 'badge ' + cls;
+                    const symbol = document.createElement('i');
+                    symbol.className = 'fas ' + icon;
+                    badge.replaceChildren(symbol, document.createTextNode(' ' + label));
+                }
+                const approve = row.querySelector('.btn-approve');
+                const reject = row.querySelector('.btn-reject');
+                if (approve) approve.style.display = status === 'approved' ? 'none' : '';
+                if (reject) reject.style.display = status === 'rejected' ? 'none' : '';
+                const selected = row.querySelector('.comment-checkbox');
+                if (selected) selected.checked = false;
+                if (commentFilterSelect.value !== 'all' && row.style.display !== 'none'
+                    && row.dataset.status !== commentFilterSelect.value) row.style.display = 'none';
+            });
+            const all = document.getElementById('selectAllComments');
+            if (all) { all.checked = false; all.indeterminate = false; }
+            updateStats();
+            updateResultsCount();
+            updateBulkActionsVisibility();
+            updateCommentsPaginationInfo(Number(data.total_comments || 0));
+            const sidebarBadge = document.querySelector('[data-sidebar-count="comments"]');
+            if (sidebarBadge) sidebarBadge.textContent = String(Math.max(0, Number(data.total_comments || 0)));
+            containers.forEach(([el, left, top]) => { el.scrollLeft = left; el.scrollTop = top; });
+            window.scrollTo({top:scroll, behavior:'instant'});
         }
 
         async function moderateComment(commentId, action) {
@@ -758,7 +791,7 @@
             try {
                 const data = await moderateCommentsInBulk({ action: 'approve', all_pending: true });
                 showNotification(data.message || 'Comentários aprovados.', 'success');
-                await refreshCommentsPanel();
+                applyCommentChanges(data);
             } catch (error) {
                 showNotification(error.message, 'error');
             }
@@ -947,7 +980,7 @@
             try {
                 const data = await moderateCommentsInBulk({ action, comment_ids: commentIds });
                 showNotification(data.message || 'Comentários processados.', 'success');
-                await refreshCommentsPanel();
+                applyCommentChanges(data);
             } catch (error) {
                 showNotification(error.message, 'error');
             }
@@ -961,10 +994,12 @@
 
                 if (!confirm('Aprovar este comentário?')) return;
                 try {
+                    if (this.dataset.busy === 'true') return;
                     this.dataset.busy = 'true';
                     const data = await moderateComment(commentId, 'approve');
                     showNotification(data.message || 'Comentário aprovado.', 'success');
-                    await refreshCommentsPanel();
+                    applyCommentChanges(data);
+                    this.dataset.busy = 'false';
                 } catch (error) {
                     this.dataset.busy = 'false';
                     showNotification(error.message, 'error');
@@ -979,10 +1014,12 @@
 
                 if (!confirm('Rejeitar este comentário?')) return;
                 try {
+                    if (this.dataset.busy === 'true') return;
                     this.dataset.busy = 'true';
                     const data = await moderateComment(commentId, 'reject');
                     showNotification(data.message || 'Comentário rejeitado.', 'success');
-                    await refreshCommentsPanel();
+                    applyCommentChanges(data);
+                    this.dataset.busy = 'false';
                 } catch (error) {
                     this.dataset.busy = 'false';
                     showNotification(error.message, 'error');
@@ -1003,13 +1040,7 @@
                 this.setAttribute('aria-disabled', 'true');
                 try {
                     const data = await deleteComment(commentId);
-                    this.closest('.comment-row')?.remove();
-                    updateStats();
-                    updateResultsCount();
-                    updateCommentsPaginationInfo(Number(data.total_comments || 0));
-
-                    const sidebarBadge = document.querySelector('[data-sidebar-count="comments"]');
-                    if (sidebarBadge) sidebarBadge.textContent = String(Math.max(0, Number(data.total_comments || 0)));
+                    applyCommentChanges({...data, action:'delete'});
                     showNotification(data.message || 'Comentário excluído com sucesso!', 'success');
                 } catch (error) {
                     this.dataset.busy = 'false';

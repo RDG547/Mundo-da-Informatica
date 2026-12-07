@@ -2,7 +2,7 @@
 
 {% block content %}
 <!-- Enhanced Header -->
-<div class="admin-header slide-in-up">
+<div class="admin-header slide-in-up comments-page-header">
     <div class="header-content">
         <div class="header-main">
             <h1><i class="fas fa-comments"></i> Gerenciar Comentários</h1>
@@ -36,7 +36,7 @@
 </div>
 
 <!-- Enhanced Comments Card -->
-<div class="admin-card slide-in-up">
+<div class="admin-card slide-in-up comments-page-card">
     <div class="admin-card-header">
         <div class="header-left">
             <h2 class="admin-card-title">
@@ -337,6 +337,22 @@
         </div>
     </div>
 </div>
+
+<!-- Confirmação de moderação no padrão visual do painel -->
+<dialog id="commentActionDialog" aria-labelledby="commentActionTitle" aria-describedby="commentActionMessage">
+    <div class="comment-action-header">
+        <h3 id="commentActionTitle">Confirmar ação</h3>
+        <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel aria-label="Fechar"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <div class="comment-action-body">
+        <div class="comment-action-icon"><i class="fas fa-info-circle" aria-hidden="true"></i></div>
+        <p id="commentActionMessage"></p>
+    </div>
+    <div class="comment-action-footer">
+        <button type="button" class="btn-admin btn-admin-outline" data-comment-action-cancel>Cancelar</button>
+        <button type="button" class="btn-admin btn-admin-primary" id="commentActionAccept">Confirmar</button>
+    </div>
+</dialog>
 
 <!-- Modal de Confirmação para Exclusão -->
 <div class="modal" id="deleteCommentModal">
@@ -664,9 +680,49 @@
         vertical-align: middle;
     }
 
-    @media (max-width: 1100px) {
-        .admin-table-wrapper { overflow-x: auto; }
-        .admin-table { min-width: 900px; table-layout: fixed; }
+    .comments-page-header .header-content,
+    .comments-page-header .header-actions,
+    .comments-page-card .admin-card-header,
+    .comments-page-card .filter-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; min-width:0; }
+    .comments-page-header .header-main { flex:1 1 240px; min-width:0; }
+    .comments-page-header .header-actions { flex:0 1 auto; max-width:100%; }
+    .comments-page-header .quick-stats { flex-wrap:wrap; gap:8px; margin:0; }
+    .comments-page-card .header-right { flex:1 1 400px; min-width:0; max-width:100%; }
+    .comments-page-card .filter-controls { justify-content:flex-end; }
+    .comments-page-card .search-bar-advanced { flex:1 1 220px; min-width:0; max-width:100%; }
+    .comments-page-card .search-input-container { position:relative; display:flex; align-items:center; gap:4px; min-width:0; width:100%; }
+    .comments-page-card .search-input-container .search-input { flex:1 1 0; min-width:0; width:100%; padding:10px 8px; }
+    .comments-page-card .search-input-container .search-btn,
+    .comments-page-card .search-input-container .search-clear { position:static; transform:none; flex:0 0 36px; width:36px; min-height:36px; margin:0; }
+    .comments-page-card .filter-dropdown,.comments-page-card .sort-dropdown { flex:1 1 150px; min-width:0; max-width:100%; }
+    .comments-page-card .form-select { max-width:100%; min-width:0; width:100%; }
+    .comments-page-card .table-responsive { overflow-x:auto; max-width:100%; }
+    .comments-page-card .admin-table { min-width:1000px; table-layout:auto; }
+    .comments-page-card .admin-table td { overflow-wrap:anywhere; white-space:normal; }
+    .comments-page-card .admin-table td.actions { display:table-cell; min-width:130px; vertical-align:middle; }
+    .comments-page-card .action-buttons { position:static; flex-wrap:wrap; gap:6px; }
+    .comments-page-card .action-buttons .btn-action { flex:0 0 34px; }
+    .comments-page-card .author-info { min-width:0; overflow-wrap:anywhere; }
+    .comments-page-card .author-avatar { flex-shrink:0; }
+    .comments-page-card .admin-card-footer,.comments-page-card .bulk-actions,.comments-page-card .pagination-container { flex-wrap:wrap; gap:10px; min-width:0; }
+    .comment-details > div { min-width:0; overflow-wrap:anywhere; }
+    #commentActionDialog { position:fixed; inset:0; margin:auto; width:min(460px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:0; box-sizing:border-box; overflow:auto; border:1px solid var(--admin-border-color); border-radius:var(--admin-border-radius,14px); background:var(--admin-card-bg); color:var(--admin-text); box-shadow:0 20px 60px rgba(0,0,0,.3); }
+    #commentActionDialog::backdrop { background:rgba(0,0,0,.6); }
+    .comment-action-header,.comment-action-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:16px 20px; }
+    .comment-action-header { border-bottom:1px solid var(--admin-border-color); }
+    .comment-action-header h3 { margin:0; flex:1; font-size:1.1rem; }
+    .comment-action-body { padding:24px 20px; text-align:center; overflow-wrap:anywhere; }
+    .comment-action-body p { margin:12px 0 0; }
+    .comment-action-icon { display:grid; place-items:center; margin:auto; width:60px; height:60px; border-radius:50%; font-size:1.6rem; background:var(--admin-hover-bg); color:var(--admin-primary); }
+    #commentActionDialog[data-intent="danger"] .comment-action-icon { color:var(--admin-danger); }
+    #commentActionDialog[data-intent="warning"] .comment-action-icon { color:var(--admin-warning); }
+    #commentActionDialog[data-intent="success"] .comment-action-icon { color:var(--admin-success); }
+    .comment-action-footer { justify-content:flex-end; border-top:1px solid var(--admin-border-color); }
+    @media (max-width:700px) {
+        .comments-page-card .filter-controls { justify-content:stretch; }
+        .comments-page-card .search-bar-advanced { flex-basis:100%; }
+        .comment-details { grid-template-columns:minmax(0,1fr); }
+        .comment-content-details { grid-column:1; }
     }
 
     @media (max-width: 700px) {
@@ -682,6 +738,42 @@
         const commentsTableBody = document.querySelector('.admin-table tbody');
         if (!commentsTableBody || commentsTableBody.dataset.commentsPageInitialized === 'true') return;
         commentsTableBody.dataset.commentsPageInitialized = 'true';
+
+        const actionDialog = document.getElementById('commentActionDialog');
+        const actionAccept = document.getElementById('commentActionAccept');
+        function confirmCommentAction(action, message) {
+            const options = {
+                approve: ['Aprovar', 'success', 'fa-check-circle'],
+                reject: ['Rejeitar', 'warning', 'fa-ban'],
+                delete: ['Excluir', 'danger', 'fa-trash-alt'],
+                spam: ['Marcar como spam', 'warning', 'fa-exclamation-triangle']
+            }[action];
+            if (!options || !actionDialog || actionDialog.open) return Promise.resolve(false);
+            const [label, intent, icon] = options;
+            actionDialog.dataset.intent = intent;
+            actionDialog.querySelector('#commentActionTitle').textContent = label + ' comentário(s)?';
+            actionDialog.querySelector('#commentActionMessage').textContent = message;
+            actionDialog.querySelector('.comment-action-icon i').className = 'fas ' + icon;
+            actionAccept.textContent = label;
+            actionAccept.className = 'btn-admin btn-admin-' + intent;
+            const previousFocus = document.activeElement;
+            return new Promise(resolve => {
+                actionDialog.returnValue = 'cancel';
+                actionDialog.addEventListener('close', () => {
+                    previousFocus?.focus({preventScroll:true});
+                    resolve(actionDialog.returnValue === 'confirm');
+                }, {once:true});
+                actionDialog.showModal();
+                actionDialog.querySelector('.comment-action-footer [data-comment-action-cancel]').focus();
+            });
+        }
+        actionAccept?.addEventListener('click', () => actionDialog.close('confirm'));
+        actionDialog?.querySelectorAll('[data-comment-action-cancel]').forEach(button => {
+            button.addEventListener('click', () => actionDialog.close('cancel'));
+        });
+        actionDialog?.addEventListener('click', event => {
+            if (event.target === actionDialog) actionDialog.close('cancel');
+        });
 
         // Enhanced Comments Management
 
@@ -787,7 +879,7 @@
                 return;
             }
 
-            if (!confirm(`Aprovar todos os ${pendingComments.length} comentários pendentes?`)) return;
+            if (!await confirmCommentAction('approve', 'Aprovar todos os comentários pendentes?')) return;
             try {
                 const data = await moderateCommentsInBulk({ action: 'approve', all_pending: true });
                 showNotification(data.message || 'Comentários aprovados.', 'success');
@@ -970,13 +1062,14 @@
             const checkedBoxes = document.querySelectorAll('.comment-checkbox:checked');
 
             if (!action || checkedBoxes.length === 0) {
-                alert('Selecione uma ação e pelo menos um comentário.');
+                showNotification('Selecione uma ação e pelo menos um comentário.', 'warning');
                 return;
             }
 
             const commentIds = Array.from(checkedBoxes).map(cb => cb.value);
 
-            if (!confirm(`Tem certeza que deseja ${action} ${commentIds.length} comentários?`)) return;
+            const actionLabel = {approve:'aprovar', reject:'rejeitar', delete:'excluir', spam:'marcar como spam'}[action];
+            if (!await confirmCommentAction(action, `Deseja ${actionLabel} ${commentIds.length} comentário(s)?${action === 'delete' ? ' Esta ação não pode ser desfeita.' : ''}`)) return;
             try {
                 const data = await moderateCommentsInBulk({ action, comment_ids: commentIds });
                 showNotification(data.message || 'Comentários processados.', 'success');
@@ -992,7 +1085,7 @@
                 e.preventDefault();
                 const commentId = this.getAttribute('data-comment-id');
 
-                if (!confirm('Aprovar este comentário?')) return;
+                if (!await confirmCommentAction('approve', 'Aprovar este comentário?')) return;
                 try {
                     if (this.dataset.busy === 'true') return;
                     this.dataset.busy = 'true';
@@ -1012,7 +1105,7 @@
                 e.preventDefault();
                 const commentId = this.getAttribute('data-comment-id');
 
-                if (!confirm('Rejeitar este comentário?')) return;
+                if (!await confirmCommentAction('reject', 'Rejeitar este comentário?')) return;
                 try {
                     if (this.dataset.busy === 'true') return;
                     this.dataset.busy = 'true';
@@ -1033,7 +1126,7 @@
                 const commentId = this.getAttribute('data-comment-id');
                 const authorName = this.getAttribute('data-comment-author');
 
-                if (!confirm(`Excluir comentário de ${authorName}? Esta ação não pode ser desfeita.`)) return;
+                if (!await confirmCommentAction('delete', `Excluir comentário de ${authorName}? Esta ação não pode ser desfeita.`)) return;
                 if (this.dataset.busy === 'true') return;
 
                 this.dataset.busy = 'true';

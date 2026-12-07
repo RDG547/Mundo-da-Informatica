@@ -46,11 +46,8 @@
     .admin-page .admin-content-wrapper { width:100%; min-width:0; }
     .admin-page .admin-header,.admin-page .admin-card-header,.admin-page .admin-list-filters,.admin-page .header-actions { flex-wrap:wrap; min-width:0; }
     .admin-page .stats-grid,.admin-page .stats-grid.enhanced { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
-    .admin-page .admin-table-container,.admin-page .table-responsive,.plans-comparison { max-width:100%; min-width:0; overflow-x:auto!important; -webkit-overflow-scrolling:touch; }
-    .mdi-mobile-table { display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
 }
 @media (max-width:767px) {
-    :where(.main-content-container,.admin-content,.modal,.modal-overlay,.site-pix-dialog,.site-confirm-dialog) :where(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea) { font-size:16px!important; max-width:100%; min-width:0; }
     :where(.main-content-container,.admin-content) :where(img,video,iframe,canvas) { max-width:100%; }
     :where(.main-content-container,.admin-content) :where(h1,h2,h3,p,dd,.post-title,.post-card-title,.download-card-title,.category-title) { overflow-wrap:anywhere; }
     .main-content-container .container,.technical-public-container,.datasheet-container { width:100%; max-width:100%; padding-inline:12px; box-sizing:border-box; }
@@ -60,7 +57,6 @@
     .search-bar input,.category-search-input { min-width:0; flex:1 1 auto; }
     .search-suggestions,.search-suggestions-dropdown { left:0!important; right:0!important; width:100%!important; max-width:100%; max-height:min(45vh,320px); overflow-y:auto; overscroll-behavior:contain; }
     .suggestion-item,.suggestion-content { min-width:0; overflow-wrap:anywhere; }
-    .filter-buttons,.post-actions,.download-card-actions,.profile-actions,.hero-actions,.no-results-actions,.section-header,.posts-header,.results-section-header { flex-wrap:wrap; min-width:0; gap:8px; }
     .posts-grid,.modern-posts-grid,.categories-grid,.category-grid,.related-posts-grid,.features-grid,.plans-grid,.download-history-grid,.favorites-grid,.board-resource-grid,.contribution-layout,.datasheet-grid,.datasheet-grid.compact,.datasheet-detail-layout,.datasheet-search-results,.form-grid,.technical-info-grid,.info-grid-enhanced,.social-grid-enhanced,.quick-actions-grid,.board-overview dl,.datasheet-spec-grid { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:12px; min-width:0; max-width:100%; }
     .posts-grid > *,.modern-posts-grid > *,.related-posts-grid > *,.categories-grid > *,.plans-grid > *,.download-history-grid > *,.features-grid > * { min-width:0!important; width:100%!important; max-width:100%!important; margin-inline:0!important; box-sizing:border-box; }
     .post-card { flex-basis:auto!important; }
@@ -77,16 +73,6 @@
     .pix-checkout-container,.login-container,.register-container,.login-card,.register-card,.plan-card { width:100%; min-width:0; max-width:100%; box-sizing:border-box; }
     .qr-code-image,.site-pix-qr img { max-width:min(100%,260px)!important; height:auto; }
     .pix-code-input,.site-pix-code { min-width:0; width:100%; }
-    .site-pix-overlay,.site-confirm-overlay,.modal,.modal-overlay,.favorite-modal,.feature-modal,#multiDownloadModal,.download-limit-modal { padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))!important; overflow-y:auto!important; overscroll-behavior:contain; box-sizing:border-box; }
-    .site-pix-dialog,.site-confirm-dialog,.modal-content,.modal-container,.favorite-modal-content,.feature-modal-content,#multiDownloadModal > div,.download-limit-modal > div,.dl-modal-content { box-sizing:border-box; width:100%!important; max-width:100%!important; min-width:0!important; max-height:calc(100vh - 24px)!important; max-height:calc(100dvh - 24px)!important; overflow-y:auto!important; overscroll-behavior:contain; }
-    .modal-content,.modal-container { margin:0 auto!important; }
-    .modal-content > form,.modal-container > form,.site-pix-shell { min-height:0; min-width:0; max-width:100%; }
-    .modal-body,.site-pix-shell { min-height:0; overflow-y:auto; }
-    .modal-footer,.modal-actions,.site-confirm-actions,.site-pix-actions,.download-limit-actions,.favorite-modal-buttons { flex-wrap:wrap; gap:10px; }
-    .modal-footer > button,.modal-actions > button,.site-confirm-actions > button,.site-pix-actions > button,.download-limit-actions > a,.download-limit-actions > button { flex:1 1 130px; min-height:44px; white-space:normal; }
-    .modal-close,.close-modal,.feature-modal-close,.site-confirm-close,.site-pix-close,.chat-close-btn { min-width:44px!important; min-height:44px!important; display:inline-flex; align-items:center; justify-content:center; }
-    .project-select,.project-select-trigger,.project-select-current { min-width:0!important; max-width:100%!important; }
-    .project-select-trigger,.project-select-option { min-height:44px; }
     .floating-chat-panel,.floating-chat-panel.shifted-up { width:auto!important; max-width:none!important; left:8px!important; right:8px!important; bottom:max(76px,env(safe-area-inset-bottom))!important; height:min(540px,calc(100dvh - 95px))!important; max-height:calc(100dvh - 95px)!important; z-index:1300; }
     .chat-messages,.chat-composer-copy { min-height:0; min-width:0; }
     .chat-message,.chat-message-text { overflow-wrap:anywhere; }
@@ -94,9 +80,7 @@
     .admin-page .admin-content { padding:12px!important; }
     .admin-page .stats-grid,.admin-page .stats-grid.enhanced { grid-template-columns:minmax(0,1fr)!important; }
     .admin-page .admin-card-body,.admin-page .admin-card-header { min-width:0; padding:12px!important; }
-    .admin-page .form-row,.admin-page .form-grid,.admin-page .tracking-info-grid { grid-template-columns:minmax(0,1fr)!important; flex-wrap:wrap; min-width:0; }
     .home-page-btn,.filter-btn,.profile-admin-sidebar .admin-nav-item { min-height:44px; }
-    .home-pagination,.pagination-nav,.pagination-container { flex-wrap:wrap; gap:6px; }
     @media (prefers-reduced-motion:reduce) { .hero,.hero-title-3d,.navbar .nav-menu { animation:none!important; transition:none!important; } }
 }
 
@@ -104,7 +88,6 @@
     .project-select-menu.is-open { z-index:1000001!important; }
 }
 @media (max-width:767px) {
-    .site-pix-overlay,.site-confirm-overlay,.favorite-modal,.feature-modal,.modal-overlay,.modal,#multiDownloadModal,.download-limit-modal { z-index:50000!important; }
     .admin-page .modal.show { z-index:50000!important; }
     .floating-chat-panel.open { z-index:35000; }
     html.mdi-nav-open .floating-chat-panel.open { z-index:1300; }

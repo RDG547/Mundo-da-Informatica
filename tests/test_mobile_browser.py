@@ -302,8 +302,41 @@ def test_multi_download_modal_scroll_and_favorite_icon(browser_page, catalog):
     bounds = modal.locator('.multi-download-panel').bounding_box()
     assert bounds['y'] >= 0 and bounds['y'] + bounds['height'] <= 601
     options = modal.locator('#multiDownloadOptions')
+    first_option = options.locator('a').first
+    main = first_option.locator('.download-option-main')
+    size = first_option.locator('.download-option-size')
+    expect(size).to_have_text('4 MB')
+    assert size.bounding_box()['y'] >= main.bounding_box()['y'] + main.bounding_box()['height'] - 1
     assert options.evaluate("(el)=>el.scrollHeight > el.clientHeight")
     options.evaluate("(el)=>el.scrollTop=el.scrollHeight")
     assert options.evaluate("(el)=>el.scrollTop > 0")
     page.keyboard.press('Escape')
     expect(modal).not_to_be_visible()
+
+
+@pytest.mark.parametrize('width', [320, 1440])
+def test_floating_search_suggestions_and_scroll_position(browser_page, catalog, width):
+    page = browser_page
+    page.set_viewport_size({'width': width, 'height': 800})
+    ready(page, '/')
+    trigger = page.locator('#floating-search-btn')
+    expect(trigger).to_be_visible()
+    page.evaluate("window.scrollTo(0, 650)")
+    page.wait_for_function("window.scrollY > 300")
+    scroll_top = page.locator('.scroll-top')
+    expect(scroll_top).to_have_class(re.compile(r'\bactive\b'))
+    page.wait_for_timeout(350)
+    search_bounds = trigger.bounding_box()
+    scroll_bounds = scroll_top.bounding_box()
+    assert search_bounds['y'] + search_bounds['height'] <= scroll_bounds['y']
+    trigger.click()
+    dialog = page.locator('#floating-search-dialog')
+    expect(dialog).to_be_visible()
+    field = dialog.locator('#floating-search-input')
+    expect(field).to_be_focused()
+    field.fill('BIOS Lenovo')
+    expect(dialog.locator('.suggestion-item').first).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(dialog).not_to_be_visible()
+    expect(trigger).to_be_focused()
+    no_overflow(page, 'floating search')

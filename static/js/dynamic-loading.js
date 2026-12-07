@@ -607,7 +607,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 let url = originalUrl;
                 let data;
                 try {
-                    data = await this.fetchPageContent(url, { force: true, background: true });
+                    data = await this.fetchPageContent(refreshContent ? url : new URL('/', window.location.origin).href, { force: true, background: true });
                 } catch (error) {
                     if (error.status !== 404 || !refreshContent) return false;
                     url = new URL('/posts', window.location.origin).href;

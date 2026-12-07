@@ -339,7 +339,7 @@
                                 {% endif %}
                                 <span>{{ post.category_rel.name if post.category_rel else post.category_str }}</span>
                                 {% set dl_files = get_public_download_files(post) %}
-                                {% if dl_files and dl_files|length > 1 %}
+                                {% if dl_files %}
                                 <span class="download-types-badge" style="margin-left: 6px; background: rgba(var(--primary-rgb),0.15); color: var(--primary-color); padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600;">
                                     {{ dl_files|map(attribute='type')|join('/') }}
                                 </span>

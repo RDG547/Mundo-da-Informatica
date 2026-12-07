@@ -9147,6 +9147,8 @@ def _serialize_posts(posts_list, favorite_post_ids):
     icon_map = {'BIOS': 'fas fa-microchip', 'Esquemas': 'fas fa-project-diagram', 'Drivers': 'fas fa-cogs',
                 'Softwares': 'fas fa-laptop-code', 'Impressoras': 'fas fa-print', 'Cursos': 'fas fa-graduation-cap',
                 'Datasheet': 'fas fa-file-alt'}
+    from markupsafe import Markup
+    from jinja2.filters import do_truncate
     posts_data = []
     for post in posts_list:
         dl_files = get_public_download_files(post)
@@ -9167,10 +9169,21 @@ def _serialize_posts(posts_list, favorite_post_ids):
         elif post.category_str in icon_map:
             cat_icon = icon_map[post.category_str]
 
+        content_text = Markup(post.content or '').striptags()
+        short_text = Markup(post.short_description or post.content or '').striptags()
         posts_data.append({
             'id': post.id,
             'title': post.title,
             'content': post.content or '',
+            'card_descriptions': {
+                'home': do_truncate(app.jinja_env, content_text, 160, True),
+                'all': do_truncate(app.jinja_env, short_text, 220, True),
+                'category': short_text,
+            },
+            'category_name': post.category_rel.name if post.category_rel else (post.category_str or 'Geral'),
+            'board_code': post.board_code,
+            'is_verified_file': bool(post.is_verified_file),
+            'has_image': bool(post.image_url),
             'date_posted': post.date_posted.strftime('%d/%m/%Y') if post.date_posted else '',
             'views': post.views or 0,
             'image_url': img_url,

@@ -10,7 +10,7 @@ if (typeof window.SearchSuggestions !== 'undefined') {
 window.SearchSuggestions = class SearchSuggestions {
     constructor(inputSelector, suggestionsSelector) {
         this.input = document.querySelector(inputSelector);
-        this.suggestionsContainer = document.querySelector(suggestionsSelector);
+        this.suggestionsContainer = suggestionsSelector ? document.querySelector(suggestionsSelector) : this.input?.parentElement?.querySelector('.search-suggestions-dropdown, .search-suggestions');
 
         if (!this.input) {
             return;
@@ -20,6 +20,8 @@ window.SearchSuggestions = class SearchSuggestions {
             return;
         }
 
+        if (this.input.dataset.sharedSuggestionsBound === 'true') return;
+        this.input.dataset.sharedSuggestionsBound = 'true';
         this.createSuggestionsContainer();
         this.bindEvents();
         this.debounceTimer = null;
@@ -122,7 +124,7 @@ window.SearchSuggestions = class SearchSuggestions {
             this.nextPage = 1;
             this.hasMore = false;
         }
-        const version = this.queryVersion;
+        const version = ++this.queryVersion;
         const page = this.nextPage;
         this.loading = true;
         try {
@@ -249,7 +251,8 @@ window.SearchSuggestions = class SearchSuggestions {
 
             case 'Escape':
                 this.hideSuggestions();
-                this.input.blur();
+                if (this.input.closest('dialog[open]')) this.input.closest('dialog[open]').close();
+                else this.input.blur();
                 break;
         }
     }

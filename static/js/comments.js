@@ -571,7 +571,7 @@
     }
 
     async function deleteComment(commentId) {
-        if (!window.confirm('Tem certeza que deseja deletar este comentario?')) {
+        if (!(await window.showSiteConfirm({title:'Excluir comentário?',message:'Tem certeza que deseja excluir este comentário?',intent:'danger',confirmLabel:'Excluir',confirmIcon:'fa-trash-alt'}))) {
             return;
         }
 

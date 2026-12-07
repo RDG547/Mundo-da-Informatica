@@ -35,29 +35,29 @@
 
             <!-- Filtros movidos para baixo do campo de pesquisa -->
             {% if query %}
-            <div class="search-filters-hero">
+            <div class="search-filters-hero" role="group" aria-label="Filtrar resultados">
                 <span class="filter-label-hero">
                     <i class="fas fa-filter"></i>
                     Filtrar:
                 </span>
                 <div class="filter-buttons">
                     <a href="{{ url_for('search', q=query, filter='all') }}"
-                       class="filter-btn {% if filter_type == 'all' %}active{% endif %}">
+                       class="filter-btn {% if filter_type == 'all' %}active{% endif %}" {% if filter_type == 'all' %}aria-current="page"{% endif %}>
                         <i class="fas fa-th"></i>
                         <span>Todos</span>
                     </a>
                     <a href="{{ url_for('search', q=query, filter='categories') }}"
-                       class="filter-btn {% if filter_type == 'categories' %}active{% endif %}">
+                       class="filter-btn {% if filter_type == 'categories' %}active{% endif %}" {% if filter_type == 'categories' %}aria-current="page"{% endif %}>
                         <i class="fas fa-folder"></i>
                         <span>Categorias</span>
                     </a>
                     <a href="{{ url_for('search', q=query, filter='posts') }}"
-                       class="filter-btn {% if filter_type == 'posts' %}active{% endif %}">
+                       class="filter-btn {% if filter_type == 'posts' %}active{% endif %}" {% if filter_type == 'posts' %}aria-current="page"{% endif %}>
                         <i class="fas fa-file-alt"></i>
                         <span>Posts</span>
                     </a>
                     <a href="{{ url_for('search', q=query, filter='datasheets') }}"
-                       class="filter-btn {% if filter_type == 'datasheets' %}active{% endif %}">
+                       class="filter-btn {% if filter_type == 'datasheets' %}active{% endif %}" {% if filter_type == 'datasheets' %}aria-current="page"{% endif %}>
                         <i class="fas fa-file-pdf"></i>
                         <span>Datasheets</span>
                     </a>
@@ -150,51 +150,7 @@
 
             <div class="posts-grid">
                 {% for post in posts %}
-                <div class="post-card">
-                    <div class="post-image">
-                        {% if post.image_url %}
-                            <img src="{{ get_image_url(post.image_url, folder='posts', default='default.jpg') }}" alt="Miniatura de {{ post.title }}" loading="lazy" width="640" height="360">
-                        {% else %}
-                            <img src="{{ url_for('static', filename='images/default.jpg') }}" alt="Miniatura padrão de {{ post.title }}" loading="lazy" width="640" height="360">
-                        {% endif %}
-                    </div>
-                    <div class="post-category">
-                        {% if post.category_rel and post.category_rel.icon %}
-                            <i class="{{ post.category_rel.icon }}"></i>
-                        {% elif post.category_str == 'BIOS' %}
-                            <i class="fas fa-microchip"></i>
-                        {% elif post.category_str == 'Esquemas' %}
-                            <i class="fas fa-project-diagram"></i>
-                        {% elif post.category_str == 'Drivers' %}
-                            <i class="fas fa-cogs"></i>
-                        {% elif post.category_str == 'Softwares' %}
-                            <i class="fas fa-laptop-code"></i>
-                        {% elif post.category_str == 'Impressoras' %}
-                            <i class="fas fa-print"></i>
-                        {% elif post.category_str == 'Cursos' %}
-                            <i class="fas fa-graduation-cap"></i>
-                        {% else %}
-                            <i class="fas fa-folder"></i>
-                        {% endif %}
-                        <span>{{ post.category_rel.name if post.category_rel else post.category_str }}</span>
-                        {% set dl_files = get_public_download_files(post) %}
-                        {% if dl_files %}<span class="download-types-badge" style="background:rgba(var(--primary-rgb),.15);color:var(--primary-color);padding:2px 8px;border-radius:10px;font-size:.7rem;font-weight:600">{{ dl_files|map(attribute='type')|join('/') }}</span>{% endif %}
-                    </div>
-                    <div class="post-content">
-                        <h3>{{ post.title }}</h3>
-                        {% if post.board_code %}<div class="post-board-code">{{ post.board_code }}</div>{% endif %}
-                        {% if post.is_verified_file %}<span class="verified-resource-badge"><i class="fas fa-check-circle"></i> Arquivo verificado</span>{% endif %}
-                        <div class="post-meta">
-                            <span><i class="far fa-calendar-alt"></i> {{ post.date_posted.strftime('%d/%m/%Y') }}</span>
-                            <span><i class="far fa-eye"></i> {{ post.views }}</span>
-                        </div>
-                        <div class="post-description-section">
-                            <div class="post-description-title">Descrição</div>
-                            <div class="post-description-text">{{ (post.description or post.content)|striptags|truncate(160, True) }}</div>
-                        </div>
-                        <a href="{{ url_for('post_by_slug', category=(post.category_rel.name|lower if post.category_rel and post.category_rel.name else post.category_str|lower if post.category_str else 'geral'), slug=post.slug) if post.slug else url_for('post', post_id=post.id) }}" class="btn" style="display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-eye"></i> Ver Detalhes</a>
-                    </div>
-                </div>
+                {% include "components/public_post_card.html" %}
                 {% endfor %}
             </div>
             {% endif %}
@@ -395,6 +351,15 @@
     transform: translateY(-2px);
     box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
 }
+
+/* Search filters use theme tokens and a compact responsive segmented control. */
+.search-hero .search-filters-hero { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; width:fit-content; max-width:100%; margin:20px auto 0; padding:10px 12px; border:1px solid rgba(255,255,255,.25); border-radius:18px; background:rgba(255,255,255,.13); backdrop-filter:blur(10px); box-sizing:border-box; }
+.search-hero .filter-label-hero { display:inline-flex; align-items:center; gap:7px; font-weight:600; font-size:.9rem; color:#fff; }
+.search-hero .search-filters-hero .filter-buttons { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; min-width:0; }
+.search-hero .search-filters-hero .filter-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; padding:8px 14px; border:1px solid transparent; border-radius:12px; background:transparent; color:#fff; font-size:.9rem; font-weight:600; text-decoration:none; box-sizing:border-box; transition:background .2s,color .2s; }
+.search-hero .search-filters-hero .filter-btn:hover,.search-hero .search-filters-hero .filter-btn:focus-visible { background:rgba(255,255,255,.2); }
+.search-hero .search-filters-hero .filter-btn.active { color:var(--primary-color); background:#fff; border-color:#fff; box-shadow:0 4px 14px rgba(0,0,0,.12); }
+@media(max-width:480px) { .search-hero .search-filters-hero { width:100%; } .search-hero .search-filters-hero .filter-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; } .search-hero .search-filters-hero .filter-btn { min-height:44px; padding:8px; } }
 
 /* Search Results Section */
 .search-results-section {
@@ -682,142 +647,11 @@
 
 {% block extra_js %}
 <script>
-// Carregamento dinâmico de resultados sem recarregar página inteira
-document.addEventListener('DOMContentLoaded', function() {
-    const searchForm = document.getElementById('search-form-results');
-
-    if (!searchForm) {
-        console.error('Formulário de pesquisa não encontrado');
-        return;
-    }
-
-    searchForm.addEventListener('submit', function(e) {
-        e.preventDefault(); // Prevenir reload padrão
-        e.stopPropagation(); // Prevenir propagação
-
-        const input = document.getElementById('search-input-results');
-        const query = input.value.trim();
-
-        // Validar campo vazio
-        if (!query) {
-            input.focus();
-            return false;
-        }
-
-        // Buscar nova query via AJAX
-        performDynamicSearch(query);
-        return false;
-    });
-
-    // Event listener para botões de filtro
-    document.addEventListener('click', function(e) {
-        const filterBtn = e.target.closest('.filter-btn');
-        if (filterBtn && filterBtn.href) {
-            e.preventDefault();
-            const url = new URL(filterBtn.href);
-            const query = url.searchParams.get('q');
-            const filter = url.searchParams.get('filter') || 'all';
-
-            performDynamicSearch(query, filter);
-        }
-    });
-});
-
-function performDynamicSearch(query, filter = 'all') {
-    if (typeof window.trackSiteEvent === 'function') {
-        window.trackSiteEvent('search', {search_scope: filter}, 'Search');
-    }
-
-    const resultsSection = document.querySelector('.search-results-section');
-    const heroSubtitle = document.querySelector('.hero-subtitle strong');
-    const searchCount = document.querySelector('.search-count');
-
-    if (!resultsSection) {
-        console.error('Seção de resultados não encontrada');
-        return;
-    }
-
-    // Adicionar estado de loading
-    resultsSection.classList.add('loading');
-
-    // Fazer requisição AJAX
-    fetch(`/pesquisa?q=${encodeURIComponent(query)}&filter=${filter}`)
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Erro na resposta: ' + response.status);
-            }
-            return response.text();
-        })
-        .then(html => {
-            // Criar elemento temporário para parsear HTML
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(html, 'text/html');
-
-            // Extrair novos resultados
-            const newResults = doc.querySelector('.search-results-section');
-            const newSubtitle = doc.querySelector('.hero-subtitle strong');
-            const newCount = doc.querySelector('.search-count');
-            const newFilters = doc.querySelector('.search-filters-hero');
-
-            // Atualizar hero com nova query
-            if (heroSubtitle && newSubtitle) {
-                heroSubtitle.textContent = newSubtitle.textContent;
-            }
-
-            // Atualizar contagem
-            if (searchCount && newCount) {
-                searchCount.innerHTML = newCount.innerHTML;
-            }
-
-            // Atualizar filtros
-            const currentFilters = document.querySelector('.search-filters-hero');
-            if (currentFilters && newFilters) {
-                currentFilters.innerHTML = newFilters.innerHTML;
-            }
-
-            // Atualizar resultados com animação suave
-            if (newResults) {
-                resultsSection.style.opacity = '0';
-
-                setTimeout(() => {
-                    resultsSection.innerHTML = newResults.innerHTML;
-                    resultsSection.classList.remove('loading');
-                    resultsSection.style.opacity = '1';
-
-                    // Atualizar URL sem reload
-                    const newUrl = `/pesquisa?q=${encodeURIComponent(query)}&filter=${filter}`;
-                    window.history.pushState({query: query, filter: filter}, '', newUrl);
-
-                    // Scroll suave até os resultados
-                    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-                }, 300);
-            } else {
-                console.error('Nova seção de resultados não encontrada no HTML');
-                resultsSection.classList.remove('loading');
-            }
-        })
-        .catch(error => {
-            console.error('Erro ao buscar resultados:', error);
-            resultsSection.classList.remove('loading');
-            alert('Erro ao carregar resultados. Tente novamente.');
-        });
-}
-
 if (typeof window.trackSiteEvent === 'function') {
     window.trackSiteEvent('search', {
         search_scope: {{ filter_type|tojson }},
         result_count: {{ (posts|length + categories|length + components|length)|tojson }}
     }, 'Search');
 }
-
-// Suporte ao botão voltar do navegador
-window.addEventListener('popstate', function(event) {
-    if (event.state && event.state.query) {
-        document.getElementById('search-input-results').value = event.state.query;
-        performDynamicSearch(event.state.query);
-    }
-});
 </script>
-
 {% endblock %}

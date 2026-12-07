@@ -18,7 +18,7 @@
     }
     window.addEventListener('resize', sizeNav, {passive:true});
     window.visualViewport?.addEventListener('resize', sizeNav, {passive:true});
-    function syncNav(open) {
+    function syncNav(open, resetScroll = true) {
         const menu = nav();
         if (!menu) return;
         menu.classList.toggle('active', open);
@@ -30,7 +30,7 @@
         document.documentElement.classList.toggle('mdi-nav-open', open && navMedia.matches);
         if (open) {
             sizeNav();
-            menu.scrollTop = 0;
+            if (resetScroll) menu.scrollTop = 0;
             requestAnimationFrame(sizeNav);
         } else {
             document.documentElement.style.removeProperty('--mdi-nav-top');
@@ -114,6 +114,23 @@
             syncNav(!nav()?.classList.contains('active'));
             return;
         }
+        // Delegate group clicks so newly replaced navigation is usable immediately.
+        const groupLink = target.closest('#primary-navigation .dropdown > .dropdown-toggle');
+        if (groupLink) {
+            const group = groupLink.parentElement;
+            if (!group.querySelector(':scope > .dropdown-menu')) return;
+            event.preventDefault(); event.stopImmediatePropagation();
+            const open = !group.classList.contains('active');
+            group.parentElement.querySelectorAll(':scope > .dropdown.active').forEach(other => {
+                if (other !== group) {
+                    other.classList.remove('active');
+                    other.querySelector(':scope > .dropdown-toggle')?.setAttribute('aria-expanded', 'false');
+                }
+            });
+            group.classList.toggle('active', open);
+            groupLink.setAttribute('aria-expanded', String(open));
+            return;
+        }
         const toggle = target.closest('.mdi-submenu-toggle');
         if (toggle) {
             event.preventDefault(); event.stopImmediatePropagation();
@@ -137,9 +154,40 @@
     });
     navMedia.addEventListener('change', () => syncNav(false));
     adminMedia.addEventListener('change', () => syncAdmin(false));
-    const refresh = () => { if(navMedia.matches) syncNav(false); if(adminMedia.matches) syncAdmin(false); prepare(); };
+    // A navigation may finish after the visitor reopens the drawer. Do not
+    // close it on late lifecycle events; close at navigation START instead.
+    function refresh() {
+        prepare();
+        if (navMedia.matches) syncNav(!!nav()?.classList.contains('active'), false);
+        if (adminMedia.matches) syncAdmin(false);
+    }
+    // Restore expanded groups across replacement of the server-rendered menu.
+    // Only use stable, existing group identifiers; never synthesize links.
+    window.mdiReplaceNavigation = (menu, markup) => {
+        const open = navMedia.matches && menu.classList.contains('active');
+        const scroll = menu.scrollTop;
+        const key = group => {
+            const link = group.querySelector(':scope > .dropdown-toggle, :scope > .dropdown-item-main');
+            return link?.dataset.navGroup || link?.getAttribute('href');
+        };
+        const expanded = new Set(open ? Array.from(menu.querySelectorAll('.dropdown.active,.dropdown-submenu.active'), key).filter(Boolean) : []);
+        menu.innerHTML = markup;
+        prepare();
+        if (open) {
+            menu.querySelectorAll('.dropdown,.dropdown-submenu').forEach(group => {
+                const selected = expanded.has(key(group));
+                group.classList.toggle('active', selected);
+                group.querySelector(':scope > .dropdown-toggle, :scope > .mdi-submenu-toggle')?.setAttribute('aria-expanded', String(selected));
+            });
+            syncNav(true, false);
+            menu.scrollTop = scroll;
+        }
+    };
     document.addEventListener('pageLoaded', refresh);
     document.addEventListener('adminPageLoaded', refresh);
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted && navMedia.matches) syncNav(false);
+        refresh();
+    });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',prepare,{once:true}); else prepare();
 })();

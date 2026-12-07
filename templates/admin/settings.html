@@ -812,8 +812,8 @@
             showSettingsNotification('Abrindo o site em uma nova aba para pré-visualização.', 'info');
         };
 
-        window.resetToDefaults = function () {
-            if (!window.confirm('Deseja aplicar os valores padrão nesta tela? As alterações só serão gravadas quando você clicar em salvar.')) {
+        window.resetToDefaults = async function () {
+            if (!(await window.showAdminConfirm({title:'Confirmar ação',message:'Deseja aplicar os valores padrão nesta tela? As alterações só serão gravadas quando você clicar em salvar.',intent:'warning',confirmLabel:'Aplicar'}))) {
                 return;
             }
 

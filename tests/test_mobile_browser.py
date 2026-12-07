@@ -270,3 +270,40 @@ def test_auth_navigation_preserves_document_and_eye_position(browser_page,catalo
     page.locator('#loginForm #password').fill('another-test')
     page.locator('#loginForm .password-toggle').tap()
     expect(page.locator('#loginForm #password')).to_have_attribute('type', 'text')
+
+
+def test_multi_download_modal_scroll_and_favorite_icon(browser_page, catalog):
+    page = browser_page
+    with app.app_context():
+        post = Post.query.filter_by(slug='bios-lenovo-la-k091p').one()
+        post.set_metadata('download_files', [
+            {'type': 'BIOS/EC ' + str(i), 'url': 'https://example.test/file-' + str(i) + '.bin',
+             'format': 'BIN', 'size': '4 MB'} for i in range(20)
+        ])
+        db.session.commit()
+        post_id = post.id
+    page.set_viewport_size({'width':320,'height':600})
+    ready(page, '/')
+    trigger = page.locator('.multi-download-trigger[data-post-id="%s"]' % post_id).first
+    expect(trigger).to_be_visible()
+    badge = trigger.locator('xpath=ancestor::div[contains(@class,"post-card")]').locator('.download-types-badge')
+    expect(badge).to_have_attribute('data-overflow','true')
+    assert badge.evaluate("(el)=>el.getBoundingClientRect().top >= el.previousElementSibling.getBoundingClientRect().bottom - 1")
+    # Favorite synchronization must not modify other buttons sharing the ID.
+    page.evaluate("""(id) => {
+        const manager = new window.FavoriteManager();
+        manager.broadcastFavoriteChange(id, true);
+        manager.broadcastFavoriteChange(id, false);
+    }""", post_id)
+    expect(trigger.locator('i').first).to_have_class(re.compile(r'\bfas\b.*\bfa-download\b'))
+    trigger.click()
+    modal = page.locator('#multiDownloadModal')
+    expect(modal).to_be_visible()
+    bounds = modal.locator('.multi-download-panel').bounding_box()
+    assert bounds['y'] >= 0 and bounds['y'] + bounds['height'] <= 601
+    options = modal.locator('#multiDownloadOptions')
+    assert options.evaluate("(el)=>el.scrollHeight > el.clientHeight")
+    options.evaluate("(el)=>el.scrollTop=el.scrollHeight")
+    assert options.evaluate("(el)=>el.scrollTop > 0")
+    page.keyboard.press('Escape')
+    expect(modal).not_to_be_visible()

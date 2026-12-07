@@ -22,6 +22,14 @@
             const data = new FormData(form);
             const editor = document.getElementById(editing ? 'editPostContentEditor' : 'postContentEditor');
             if (editor) data.set('content', editor.innerHTML);
+            // Mirror the wizard's download summary before the actual save.
+            const entries = form.querySelectorAll('.download-entry');
+            const files = Array.from(entries).map(entry => ({
+                type: entry.querySelector('select')?.value || 'Outros',
+                url: entry.querySelector('input[type="url"]')?.value.trim() || '',
+                format: entry.querySelector('.download-format-input')?.value.trim() || ''
+            })).filter(item => item.url);
+            if (entries.length) data.set('download_files', JSON.stringify(files));
             // The preview requires only text, never uploaded files.
             for (const [key, value] of Array.from(data.entries())) {
                 if (value instanceof File) data.delete(key);

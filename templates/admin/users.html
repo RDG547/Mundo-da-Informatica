@@ -1957,7 +1957,9 @@
 
     window.pendingDeleteUser = null;
     window.usersStatsState = null;
-    let activeUsersListController = null;
+    // A route can be visited repeatedly in the same document.
+    window.activeUsersListController?.abort();
+    var activeUsersListController = null;
 
     function readUsersStatValue(selector) {
         const value = Number(document.querySelector(selector)?.textContent?.trim() || '0');
@@ -2208,6 +2210,8 @@
         }
     };
 
+    if (!window.__adminUserStatisticsBound) {
+    window.__adminUserStatisticsBound = true;
     document.addEventListener('click', function (event) {
         const button = event.target.closest('[data-user-statistics]');
         if (!button) return;
@@ -2215,6 +2219,7 @@
         event.stopPropagation();
         window.toggleUserStatistics(button.dataset.userStatistics, button.dataset.excluded === 'true');
     }, true);
+    }
 
     async function syncVisibleUserRows() {
         if (document.hidden || activeUsersListController || document.querySelector('.modal.show')) return;

@@ -530,6 +530,7 @@
         }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-responsive.css', v='20261129') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css', v='20261207') }}" data-static-base-style="true">
 </head>
 
 <body
@@ -723,7 +724,7 @@
     <button type="button" id="floating-search-btn" aria-label="Pesquisar no site" title="Pesquisar no site" aria-haspopup="dialog" aria-controls="floating-search-dialog">
         <i class="fas fa-search" aria-hidden="true"></i>
     </button>
-    <dialog id="floating-search-dialog" aria-labelledby="floating-search-title">
+    <dialog class="mdi-dialog" id="floating-search-dialog" aria-labelledby="floating-search-title">
         <div class="floating-search-heading">
             <h2 id="floating-search-title"><i class="fas fa-search" aria-hidden="true"></i> Pesquisar no acervo</h2>
             <button type="button" id="floating-search-close" aria-label="Fechar pesquisa"><i class="fas fa-times" aria-hidden="true"></i></button>
@@ -857,7 +858,7 @@
     </script>
 
     <!-- Dynamic Loading -->
-    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-nav2') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-design1') }}" data-static-base-script="true"></script>
 
     <!-- Particles Animation -->
     {% if request.endpoint == 'home' %}<script src="{{ url_for('static', filename='js/particles.js') }}"></script>{% endif %}
@@ -1577,9 +1578,6 @@
         #multiDownloadOptions a { flex-shrink:0; overflow-wrap:anywhere; min-width:0; }
         #multiDownloadOptions .download-option-main { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; min-width:0; text-align:center; }
         #multiDownloadOptions .download-option-size { display:block; width:100%; text-align:center; font-size:.78rem; opacity:.8; line-height:1.3; }
-        .post-card .post-category { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; text-align:center; gap:4px 6px; }
-        .post-card .post-category .download-types-badge { flex:0 0 100%; box-sizing:border-box; text-align:center; }
-        .post-card .post-category .download-types-badge[data-overflow="true"] { text-align:left; }
         .crawl-pagination { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; margin:24px auto 16px; }
         .crawl-pagination .crawl-page-link,.crawl-pagination .crawl-page-current { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; box-sizing:border-box; padding:9px 16px; border-radius:12px; font-size:.9rem; font-weight:600; line-height:1.3; }
         .crawl-pagination .crawl-page-link { border:1px solid rgba(var(--primary-rgb),.25); background:var(--card-bg,#fff); color:var(--primary-color); text-decoration:none; transition:background .2s,color .2s; }
@@ -1593,8 +1591,7 @@
         body:has(#floating-chat-panel.open) #floating-search-btn { visibility:hidden; opacity:0; pointer-events:none; }
         .search-suggestions .suggestion-load-more,.search-suggestions-dropdown .suggestion-load-more { position:static!important; display:block!important; width:100%; height:auto!important; min-height:44px; margin:0; padding:10px 12px!important; border:0; border-radius:0!important; background:rgba(var(--primary-rgb),.1)!important; color:var(--primary-color)!important; font-weight:600; text-align:center; cursor:pointer; transform:none!important; }
         #floating-search-btn:hover { transform:translateY(-4px); background:var(--secondary-color); }
-        #floating-search-dialog { position:fixed; inset:0; margin:auto; width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 24px); box-sizing:border-box; overflow:auto; overscroll-behavior:contain; padding:20px; border:1px solid rgba(var(--primary-rgb),.25); border-radius:16px; background:var(--card-bg,#fff); color:var(--text-primary,#222); box-shadow:0 20px 60px rgba(0,0,0,.3); }
-        #floating-search-dialog::backdrop { background:rgba(0,0,0,.6); }
+        #floating-search-dialog { --mdi-dialog-border:rgba(var(--primary-rgb),.25); padding:20px; }
         #floating-search-dialog .floating-search-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
         #floating-search-title { margin:0; font-size:1.15rem; }
         #floating-search-close { display:grid; place-items:center; flex:0 0 44px; height:44px; border:0; border-radius:10px; color:var(--text-primary); background:rgba(var(--primary-rgb),.1); cursor:pointer; }

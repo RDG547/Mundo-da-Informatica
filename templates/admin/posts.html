@@ -1035,8 +1035,7 @@
                 }
 
                 if (matchesSearch && matchesCategory && matchesStatus) {
-                    row.style.display = '';
-                    row.style.animation = 'fadeIn 0.3s ease';
+                    if (row.style.display === 'none') row.style.display = '';
                 } else {
                     row.style.display = 'none';
                 }

@@ -58,6 +58,24 @@
         controllers.set(dialog, controller);
         return controller;
     }
+    const approvedForms = new WeakSet();
+    document.addEventListener('submit', async event => {
+        const form = event.target;
+        if (!form.matches?.('form[data-mdi-confirm-message]')) return;
+        if (approvedForms.delete(form)) return;
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        const submitter = event.submitter;
+        const confirmed = await window.showAdminConfirm({
+            title:form.dataset.mdiConfirmTitle || 'Confirmar ação',
+            message:form.dataset.mdiConfirmMessage,
+            intent:'danger', confirmLabel:'Excluir', confirmIcon:'fa-trash-alt'
+        });
+        if (!confirmed || !form.isConnected) return;
+        approvedForms.add(form);
+        try { form.requestSubmit(submitter?.form === form ? submitter : undefined); }
+        finally { approvedForms.delete(form); }
+    });
     window.MdiConfirm = Object.freeze({bind});
     window.showAdminConfirm = options => bind(document.getElementById('adminConfirmModal'))?.show(options) ?? Promise.resolve(false);
 })();

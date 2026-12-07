@@ -885,7 +885,7 @@
                                 </label>
                                 <input type="text" id="postSeoTitle" name="seo_title"
                                        class="form-control modern-input"
-                                       placeholder="Título otimizado para SEO (deixe vazio para usar o título do post)">
+                                       maxlength="100" value="{{ form_data.seo_title if form_data else '' }}" placeholder="Automático — personalize apenas se desejar">
                                 <div class="character-count">
                                     <span id="seoTitleCount">0</span>/60 caracteres recomendados
                                 </div>
@@ -897,7 +897,7 @@
                                 </label>
                                 <textarea id="postSeoDescription" name="seo_description"
                                           class="form-control modern-input" rows="3"
-                                          placeholder="Descrição que aparecerá nos resultados de busca"></textarea>
+                                          maxlength="200" placeholder="Automática — baseada nos dados técnicos">{{ form_data.seo_description if form_data else '' }}</textarea>
                                 <div class="character-count">
                                     <span id="seoDescCount">0</span>/160 caracteres recomendados
                                 </div>
@@ -908,10 +908,10 @@
                                     <i class="fas fa-link"></i> URL Personalizada (Slug)
                                 </label>
                                 <div class="input-group">
-                                    <span class="input-group-text">mundodainformatica.com/post/</span>
+                                    <span class="input-group-text">Slug</span>
                                     <input type="text" id="postSlug" name="slug"
                                            class="form-control modern-input"
-                                           placeholder="url-amigavel-do-post">
+                                           maxlength="230" value="{{ form_data.slug if form_data else '' }}" placeholder="Automático a partir do título">
                                 </div>
                                 <div class="form-text">Deixe vazio para gerar automaticamente</div>
                             </div>
@@ -971,7 +971,11 @@
                             </div>
 
                             <div class="sidebar-card mt-3">
-                                <h5><i class="fas fa-eye"></i> Preview</h5>
+                                <h5><i class="fas fa-search"></i> Prévia SEO</h5>
+                                <p class="form-text" id="createSeoStatus" role="status">Os campos em branco são gerados automaticamente.</p>
+                                <div class="seo-preview"><div class="seo-title" id="createSeoTitle"></div><div class="seo-url" id="createSeoUrl" style="overflow-wrap:anywhere"></div><div class="seo-description" id="createSeoDesc"></div></div>
+                                <small>Prévia dos metadados enviados ao Google; o buscador pode exibir outros trechos.</small>
+                                <h5 class="mt-3"><i class="fas fa-eye"></i> Preview do post</h5>
                                 <div class="post-preview">
                                     <div class="preview-title" id="previewTitle">Título do Post</div>
                                     <div class="preview-meta">

@@ -647,6 +647,18 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 if (current && next && current.innerHTML !== next.innerHTML) current.innerHTML = next.innerHTML;
                 else if (Boolean(current) !== Boolean(next)) return false;
             }
+            const popular = document.querySelector('.most-used-grid');
+            const nextPopular = data.content.querySelector('.most-used-grid');
+            if (Boolean(popular) !== Boolean(nextPopular)) return false;
+            if (popular && nextPopular) {
+                const key = node => JSON.stringify([node.textContent.replace(/\s+/g,' ').trim(), Array.from(node.querySelectorAll('a'), a=>a.getAttribute('href')),node.querySelector('img')?.getAttribute('src')]);
+                const previous = Array.from(popular.children);
+                const next = Array.from(nextPopular.children);
+                if (previous.map(key).join('|') !== next.map(key).join('|')) {
+                    popular.replaceChildren(...next.map(node=>document.importNode(node,true)));
+                    window.setupDownloadButtons?.();
+                }
+            }
             const nav = document.getElementById('primary-navigation');
             if (nav && data.navigation && nav.innerHTML !== data.navigation) {
                 if (window.mdiReplaceNavigation) window.mdiReplaceNavigation(nav,data.navigation);

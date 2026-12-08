@@ -78,6 +78,112 @@
         let zoomIndex = 2;
         let observer = null;
         const tasks = new Map();
+        const textCache = new Map();
+        let matches = [], activeMatch = -1, searchVersion = 0, documentVersion = 0;
+        let onSearchState = () => {};
+        const normalize = value => String(value || '').toLocaleLowerCase().replace(/\s+/g,' ');
+        function searchState(message = '') {
+            onSearchState({count:matches.length, index:activeMatch, message});
+        }
+        async function pageText(number, pdf) {
+            if (!textCache.has(number)) {
+                textCache.set(number, pdf.getPage(number).then(async page => {
+                    const content = await page.getTextContent();
+                    const chunks = [];
+                    let text = '';
+                    for (const item of content.items) {
+                        if (typeof item.str !== 'string' || !item.str) continue;
+                        // Preserve words split across PDF text runs; line endings become spaces.
+                        const value = normalize(item.str);
+                        if (text && !text.endsWith(' ') && value.startsWith(' ')) {
+                            // Existing leading whitespace is sufficient.
+                        }
+                        const start = text.length;
+                        text += value;
+                        chunks.push({item,start,end:text.length});
+                        if (item.hasEOL && !text.endsWith(' ')) text += ' ';
+                    }
+                    return {page,text,chunks};
+                }));
+            }
+            return textCache.get(number);
+        }
+        function clearHighlights() {
+            for (const sheet of sheets) sheet.node.querySelector('.mdi-pdf-highlights')?.remove();
+        }
+        function highlightActive() {
+            clearHighlights();
+            const match = matches[activeMatch];
+            if (!match) return null;
+            const sheet = sheets[match.number-1];
+            if (!sheet) return null;
+            const viewport = match.page.getViewport({scale:sheet.scale});
+            const overlay = el('div','mdi-pdf-highlights');
+            overlay.setAttribute('aria-hidden','true');
+            const marks = matches.filter(x => x.number === match.number);
+            for (const hit of marks) {
+                for (const chunk of hit.chunks) {
+                    const item = chunk.item;
+                    const t = item.transform;
+                    const point = viewport.convertToViewportPoint(t[4],t[5]);
+                    const end = viewport.convertToViewportPoint(t[4]+item.width*(t[0]/(Math.hypot(t[0],t[1])||1)),t[5]+item.width*(t[1]/(Math.hypot(t[0],t[1])||1)));
+                    const size = Math.max(2,Math.hypot(t[2],t[3])*sheet.scale);
+                    const length = Math.hypot(end[0]-point[0],end[1]-point[1]);
+                    const from = Math.max(0,hit.start-chunk.start)/Math.max(1,chunk.end-chunk.start);
+                    const to = Math.min(chunk.end-chunk.start,hit.end-chunk.start)/Math.max(1,chunk.end-chunk.start);
+                    const angle = Math.atan2(end[1]-point[1],end[0]-point[0]);
+                    const mark = el('div','mdi-pdf-highlight'+(hit===match?' is-active':''));
+                    mark.style.cssText = 'left:'+ (point[0]+Math.cos(angle)*length*from)+'px;top:'+(point[1]+Math.sin(angle)*length*from)+'px;width:'+Math.max(2,length*(to-from))+'px;height:'+size+'px;transform:rotate('+angle+'rad) translateY(-85%)';
+                    overlay.appendChild(mark);
+                }
+            }
+            sheet.node.appendChild(overlay);
+            return overlay.querySelector('.is-active') || sheet.node;
+        }
+        function selectMatch(index, scroll = true) {
+            if (!matches.length) return;
+            activeMatch = (index+matches.length)%matches.length;
+            const target = highlightActive();
+            if (scroll && target) {
+                const sheet = sheets[matches[activeMatch].number-1];
+                render(sheet);
+                if (scrollEl === document.scrollingElement) {
+                    const toolbar = pagesEl.closest('.pdf-viewer-page')?.querySelector('.pdf-viewer-toolbar');
+                    window.scrollBy({top:target.getBoundingClientRect().top-(toolbar?.getBoundingClientRect().bottom||80)-20,behavior:'instant'});
+                } else {
+                    const box = scrollEl.getBoundingClientRect();
+                    scrollEl.scrollTop += target.getBoundingClientRect().top-box.top-24;
+                }
+            }
+            searchState();
+        }
+        async function find(query) {
+            const version = ++searchVersion;
+            matches = []; activeMatch = -1; clearHighlights();
+            const term = normalize(query).trim();
+            if (!term) { searchState(); return; }
+            const pdf = doc;
+            if (!pdf || !sheets.length) { searchState('Aguarde o PDF carregar.'); return; }
+            searchState('Pesquisando…');
+            let hasText = false;
+            try {
+                // Read text only, not full page images. Cache extraction for subsequent queries.
+                for (let number=1; number<=pdf.numPages; number++) {
+                    if (version!==searchVersion || doc!==pdf) return;
+                    const {page,text,chunks} = await pageText(number,pdf);
+                    if (version!==searchVersion || doc!==pdf) return;
+                    if (text.trim()) hasText = true;
+                    let start = 0;
+                    while ((start=text.indexOf(term,start))!==-1) {
+                        const end=start+term.length;
+                        matches.push({number,page,start,end,chunks:chunks.filter(c=>c.start<end && c.end>start)});
+                        start=end;
+                    }
+                }
+                if (matches.length) selectMatch(0);
+                else searchState(hasText?'Nenhum resultado':'PDF sem texto pesquisável (imagem digitalizada).');
+            } catch (_) { if (version===searchVersion) searchState('Não foi possível pesquisar neste PDF.'); }
+        }
 
         function availableWidth() {
             const style = getComputedStyle(pagesEl);
@@ -92,20 +198,28 @@
         }
 
         function render(sheet) {
-            if (!doc || sheet.renderedScale === sheet.scale) return;
+            if (!doc || !sheet || sheet.renderedScale === sheet.scale) return;
+            const pdf = doc;
+            const version = documentVersion;
+            const scale = sheet.scale;
             const running = tasks.get(sheet.number);
             if (running) running.cancel();
-            doc.getPage(sheet.number).then((page) => {
+            pdf.getPage(sheet.number).then((page) => {
+                if (version !== documentVersion || pdf !== doc || scale !== sheet.scale || !sheet.node.isConnected) return;
+                if (tasks.has(sheet.number)) tasks.get(sheet.number).cancel();
                 const ratio = Math.min(window.devicePixelRatio || 1, 2);
                 const viewport = page.getViewport({ scale: sheet.scale * ratio });
-                const canvas = sheet.node.querySelector('canvas') || el('canvas');
+                const canvas = el('canvas');
                 canvas.width = Math.floor(viewport.width);
                 canvas.height = Math.floor(viewport.height);
-                if (!canvas.parentNode) sheet.node.appendChild(canvas);
+
                 const task = page.render({ canvasContext: canvas.getContext('2d'), viewport });
                 tasks.set(sheet.number, task);
                 return task.promise.then(() => {
-                    sheet.renderedScale = sheet.scale;
+                    if (version !== documentVersion || scale !== sheet.scale || tasks.get(sheet.number) !== task) return;
+                    sheet.node.querySelector('canvas')?.remove();
+                    sheet.node.prepend(canvas);
+                    sheet.renderedScale = scale;
                     tasks.delete(sheet.number);
                 });
             }).catch(() => { /* cancelada por zoom ou fechamento */ });
@@ -125,13 +239,16 @@
         function relayout() {
             sheets.forEach((sheet) => { layout(sheet); sheet.renderedScale = null; });
             sheets.filter((sheet) => sheet.visible).forEach(render);
+            highlightActive();
             onChange();
         }
 
         return {
             load(pdfDoc, startPage) {
                 doc = pdfDoc;
-                return doc.getPage(1).then((first) => {
+                const version = ++documentVersion;
+                return pdfDoc.getPage(1).then((first) => {
+                    if (version !== documentVersion || doc !== pdfDoc) return;
                     const base = first.getViewport({ scale: 1 });
                     observer = new IntersectionObserver((entries) => {
                         entries.forEach((entry) => {
@@ -171,7 +288,15 @@
                 return Boolean(doc) && next >= 0 && next < ZOOM_STEPS.length;
             },
             currentPage,
+            find,
+            nextMatch(step) { if (matches.length) selectMatch(activeMatch+step); },
+            setSearchListener(fn) { onSearchState = fn; },
+            clearSearch() { searchVersion++; matches=[]; activeMatch=-1; clearHighlights(); searchState(); },
             destroy() {
+                documentVersion++;
+                searchVersion++;
+                textCache.clear();
+                matches=[]; activeMatch=-1; searchState();
                 if (observer) observer.disconnect();
                 tasks.forEach((task) => task.cancel());
                 tasks.clear();
@@ -181,6 +306,47 @@
                 doc = null;
             },
         };
+    }
+
+    function createSearch(root, reader, button) {
+        const panel=el('div','mdi-pdf-find');
+        panel.hidden=true;
+        panel.setAttribute('role','search');
+        panel.setAttribute('aria-label','Pesquisar texto no PDF');
+        const input=el('input','mdi-pdf-find-input');
+        input.type='search'; input.placeholder='Pesquisar no PDF'; input.setAttribute('aria-label','Texto para pesquisar no PDF');
+        const count=el('span','mdi-pdf-find-count');
+        count.setAttribute('aria-live','polite');
+        const mk=(symbol,label)=>{
+            const b=el('button','mdi-pdf-btn');
+            b.type='button'; b.title=label; b.setAttribute('aria-label',label); b.append(icon(symbol)); return b;
+        };
+        const previous=mk('fa-chevron-up','Ocorrência anterior'), next=mk('fa-chevron-down','Próxima ocorrência'), close=mk('fa-times','Fechar pesquisa');
+        previous.disabled=next.disabled=true;
+        panel.append(input,count,previous,next,close);
+        let timer;
+        const run=()=>{clearTimeout(timer); reader.find(input.value);};
+        const hide=()=>{clearTimeout(timer);panel.hidden=true;button.setAttribute('aria-expanded','false');input.value='';reader.clearSearch();button.focus({preventScroll:true});};
+        const show=()=>{panel.hidden=false;button.setAttribute('aria-expanded','true');input.focus();input.select();};
+        button.setAttribute('aria-expanded','false');
+        button.addEventListener('click',()=>panel.hidden?show():hide());
+        input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,220);});
+        input.addEventListener('keydown',event=>{
+            if(event.key==='Enter'){event.preventDefault();if(timer){clearTimeout(timer);timer=null;run();}else reader.nextMatch(event.shiftKey?-1:1);}
+        });
+        previous.addEventListener('click',()=>reader.nextMatch(-1));
+        next.addEventListener('click',()=>reader.nextMatch(1));
+        close.addEventListener('click',hide);
+        root.addEventListener('keydown',event=>{
+            if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){event.preventDefault();event.stopPropagation();show();}
+            if(event.key==='Escape'&&!panel.hidden){event.preventDefault();event.stopImmediatePropagation();hide();}
+        },true);
+        reader.setSearchListener(state=>{
+            timer=null;
+            count.textContent=state.message||(state.count?(state.index+1)+' / '+state.count:'');
+            previous.disabled=next.disabled=!state.count;
+        });
+        return {panel,hide,show,reset(){clearTimeout(timer);timer=null;input.value='';reader.clearSearch();}};
     }
 
     function statusMessage(statusEl, message, action) {
@@ -246,6 +412,7 @@
                 b.appendChild(icon(iconName));
                 return b;
             };
+            const findButton = mk('fa-search', 'Pesquisar no PDF (Ctrl+F)', 'find');
             const zoomOut = mk('fa-search-minus', 'Diminuir zoom', 'zoom-out');
             const zoomIn = mk('fa-search-plus', 'Aumentar zoom', 'zoom-in');
             const download = el('a', 'mdi-pdf-btn download-btn');
@@ -262,7 +429,7 @@
             const expand = mk('fa-expand', 'Tela cheia', 'expand');
             const minimize = mk('fa-window-minimize', 'Minimizar e continuar navegando', 'minimize');
             const close = mk('fa-times', 'Fechar PDF', 'close');
-            tools.append(zoomOut, zoomIn, download, source, expand, minimize, close);
+            tools.append(findButton, zoomOut, zoomIn, download, source, expand, minimize, close);
             bar.append(titleBtn, tools);
 
             const body = el('div', 'mdi-pdf-dock-body');
@@ -275,6 +442,8 @@
             this.root = root;
             this.els = { titleBtn, titleText, pageInfo, zoomOut, zoomIn, download, source, expand, body, status, pages };
             this.reader = createReader(body, pages, pageInfo, () => this.sync());
+            this.search = createSearch(root,this.reader,findButton);
+            bar.after(this.search.panel);
 
             titleBtn.addEventListener('click', () => {
                 if (this.state === 'min') this.setState('open'); else this.setState('min');
@@ -315,6 +484,7 @@
             this.build();
             const same = this.opts && this.loaded && this.opts.src === opts.src;
             if (!same) {
+                this.search.reset();
                 this.reader.destroy();
                 this.loaded = false;
             }
@@ -357,6 +527,7 @@
 
         close() {
             if (!this.root) return;
+            this.search.reset();
             this.reader.destroy();
             this.loaded = false;
             this.opts = null;
@@ -388,6 +559,8 @@
             zoomButtons.forEach((button) => { button.disabled = !reader.canZoom(Number(button.dataset.pdfZoom)); });
         });
         zoomButtons.forEach((button) => button.addEventListener('click', () => reader.zoom(Number(button.dataset.pdfZoom))));
+        const findButton=root.querySelector('[data-pdf-find]');
+        if(findButton){const search=createSearch(root,reader,findButton);root.querySelector('.pdf-viewer-toolbar').appendChild(search.panel);}
         let resizeTimer = null;
         window.addEventListener('resize', () => {
             if (!root.isConnected) return;

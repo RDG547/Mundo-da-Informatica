@@ -1,4 +1,4 @@
-from flask import Flask, Response, abort, render_template, redirect, url_for, request, jsonify, flash, send_file, session as flask_session, g
+from flask import Flask, Response, abort, render_template, redirect, url_for, request, jsonify, flash, send_file, session as flask_session, g, has_request_context
 from flask.typing import ResponseReturnValue
 from flask_sqlalchemy import SQLAlchemy
 from flask_assets import Environment
@@ -1538,8 +1538,35 @@ def handle_403_error(e):
     return render_template('errors/403.html', title='Acesso não permitido'), 403
 
 
+def _trailing_slash_redirect_target():
+    """Retorna a URL sem a barra final quando ela corresponde a uma rota real.
+
+    Só vale para 404 de roteamento (nenhuma regra casou). Um 404 lançado
+    dentro de uma view tem ``request.url_rule`` preenchido e é mantido.
+    """
+    path = request.path or ''
+    if request.method not in ('GET', 'HEAD') or request.url_rule is not None:
+        return None
+    if path == '/' or not path.endswith('/'):
+        return None
+    stripped = path.rstrip('/')
+    if not stripped:
+        return None
+    try:
+        endpoint, _args = app.url_map.bind_to_environ(request.environ).match(stripped, method=request.method)
+    except Exception:
+        return None
+    if endpoint == 'static':
+        return None
+    query = request.query_string.decode('utf-8', 'ignore')
+    return f'{stripped}?{query}' if query else stripped
+
+
 @app.errorhandler(404)
 def handle_404_error(e):
+    redirect_target = _trailing_slash_redirect_target()
+    if redirect_target:
+        return redirect(redirect_target, code=301)
     if _is_json_like_request():
         return jsonify({'success': False, 'error': 'Recurso não encontrado.'}), 404
     return render_template('errors/404.html', title='Página não encontrada'), 404
@@ -2780,6 +2807,10 @@ def log_visitor():
 
 def increment_post_views(post_id):
     """Incrementa as visualizações de um post"""
+    # O envio automático ao IndexNow (scripts/indexnow.py) abre todas as páginas
+    # públicas várias vezes por dia; essas visitas não são de leitores.
+    if has_request_context() and 'SiteOwner-IndexNow' in (request.headers.get('User-Agent') or ''):
+        return
     try:
         post = Post.query.get(post_id)
         if post:
@@ -5687,6 +5718,21 @@ class Contact(db.Model):
     def __repr__(self):
         return f"Contact('{self.email}', '{self.subject}')"
 
+def _prune_empty_menu_subcategories(nodes, active_ids, active_slugs):
+    """Remove do menu as subcategorias sem posts ativos (nelas ou nas filhas).
+
+    Usa o mesmo critério da página de subcategoria: posts ativos ligados pelo
+    subcategory_id ou, nos posts antigos sem id, pelo slug em Post.subcategory.
+    A página continua acessível; ela só deixa de aparecer no menu enquanto estiver vazia.
+    """
+    pruned = []
+    for node in nodes:
+        children = _prune_empty_menu_subcategories(node.get('children') or [], active_ids, active_slugs)
+        if node.get('id') in active_ids or node.get('slug') in active_slugs or children:
+            pruned.append({**node, 'children': children})
+    return pruned
+
+
 # Contexto global mais completo para templates
 @app.context_processor
 def inject_global_data():
@@ -5708,8 +5754,20 @@ def inject_global_data():
         apply_default_category_data(category_item)
     menu_categories = [category_item for category_item in categories if category_item.show_in_menu]
     home_categories = [category_item for category_item in categories if category_item.featured] or categories
+    active_subcategory_ids = {
+        row[0] for row in db.session.query(Post.subcategory_id)
+        .filter(Post.is_active.is_(True), Post.subcategory_id.isnot(None)).distinct()
+    }
+    active_legacy_subcategory_slugs = {
+        row[0] for row in db.session.query(Post.subcategory)
+        .filter(Post.is_active.is_(True), Post.subcategory_id.is_(None), Post.subcategory.isnot(None)).distinct()
+    }
     menu_subcategory_tree = {
-        str(category_item.id): get_subcategory_tree(category_item.id, public_only=True)
+        str(category_item.id): _prune_empty_menu_subcategories(
+            get_subcategory_tree(category_item.id, public_only=True),
+            active_subcategory_ids,
+            active_legacy_subcategory_slugs,
+        )
         for category_item in menu_categories
     }
 
@@ -6668,9 +6726,72 @@ def _record_successful_download(technical_file, period, http_status=None):
         pass
 
 
+_TI_PRODUCT_PAGE_RE = re.compile(r'^https?://(?:www\.)?ti\.com/product/([A-Za-z0-9][A-Za-z0-9._-]*)', re.IGNORECASE)
+_OFFICIAL_DATASHEET_URL_CACHE = {}
+
+
+def _is_public_reference_post(post):
+    """Posts de Datasheet apontam para páginas/PDFs públicos do fabricante.
+
+    Esses links não são re-hospedados nem passam pelo proxy: o navegador do
+    usuário é enviado para a fonte oficial.
+    """
+    if not post:
+        return False
+    category = getattr(post, 'category_rel', None)
+    names = {
+        str(getattr(category, 'slug', '') or '').strip().lower(),
+        str(getattr(category, 'name', '') or '').strip().lower(),
+        str(getattr(post, 'category_str', '') or '').strip().lower(),
+    }
+    return 'datasheet' in names
+
+
+def _official_datasheet_url(reference_url):
+    """Troca a página de produto da TI pelo PDF oficial, quando ele existe."""
+    match = _TI_PRODUCT_PAGE_RE.match(reference_url or '')
+    if not match:
+        return reference_url
+    pdf_url = f'https://www.ti.com/lit/ds/symlink/{match.group(1).lower()}.pdf'
+    cached = _OFFICIAL_DATASHEET_URL_CACHE.get(pdf_url)
+    if cached is None:
+        storage = HttpStorageProvider(connect_timeout=3, read_timeout=5)
+        try:
+            cached, _reason, _status = storage.health(pdf_url)
+        except Exception:
+            cached = False
+        if cached:
+            _OFFICIAL_DATASHEET_URL_CACHE[pdf_url] = True
+    return pdf_url if cached else reference_url
+
+
+def _recent_download_of(technical_file, seconds=60):
+    """Evita contar duas vezes o mesmo clique (duplo clique, recarga da página)."""
+    since = datetime.utcnow() - timedelta(seconds=seconds)
+    return Download.query.filter(
+        Download.user_id == current_user.id,
+        Download.technical_file_id == technical_file.id,
+        Download.timestamp >= since,
+    ).first() is not None
+
+
+def _deliver_public_reference(technical_file):
+    reference_url = technical_file.provider_direct_url or technical_file.provider_url
+    if not reference_url:
+        abort(404)
+    if not _recent_download_of(technical_file):
+        can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
+        if not can_download:
+            return _download_denied_response(remaining, limit, period, technical_file.post_id)
+        _record_successful_download(technical_file, period)
+    return redirect(_official_datasheet_url(reference_url))
+
+
 def _deliver_technical_file(technical_file):
     if not technical_file or not technical_file.is_active or not technical_file.post or not technical_file.post.is_active:
         abort(404)
+    if technical_file.storage_provider != 'local' and _is_public_reference_post(technical_file.post):
+        return _deliver_public_reference(technical_file)
     can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
     if not can_download:
         return _download_denied_response(remaining, limit, period, technical_file.post_id)
@@ -9522,10 +9643,22 @@ def datasheet_library():
     )
 
 
+@app.route('/datasheet')
+def datasheet_category_shortcut():
+    """/datasheet é o prefixo dos posts; a listagem pública fica na categoria."""
+    return redirect(url_for('category', category='datasheet'), code=301)
+
+
 @app.route('/datasheet/<string:slug>')
 @limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def datasheet_component_detail(slug):
-    component = ElectronicComponent.query.filter_by(slug=slug, is_published=True).first_or_404()
+    component = ElectronicComponent.query.filter_by(slug=slug, is_published=True).first()
+    if component is None:
+        # Posts manuais da categoria Datasheet compartilham o prefixo
+        # /datasheet/<slug> com a rota de componentes. Sem um componente
+        # publicado correspondente, delega para a página normal do post;
+        # post_by_slug mantém o 404 e o redirecionamento canônico.
+        return post_by_slug('datasheet', slug)
     attribution_names = []
     for source_record in component.source_records:
         source_config = DatasheetProviderConfig.query.filter_by(provider_name=source_record.provider).first()

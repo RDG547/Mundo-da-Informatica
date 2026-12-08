@@ -314,9 +314,7 @@
                     {% if posts and posts.items %}
                     <div class="posts-grid" id="category-posts-grid" data-load-more-endpoint="{% if subcategory is defined and subcategory %}{{ url_for('api_subcategory_posts', subcategory_name=subcategory) }}{% else %}{{ url_for('api_category_posts', category_name=category) }}{% endif %}" data-next-page="{{ posts.next_num if posts.has_next else '' }}" data-has-next="{{ 'true' if posts.has_next else 'false' }}">
                         {% for post in posts.items %}
-                        {% with card_description_mode="category" %}
                         {% include "components/public_post_card.html" %}
-                        {% endwith %}
                         {% endfor %}
                     </div>
 

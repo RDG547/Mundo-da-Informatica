@@ -19,5 +19,46 @@ class IndexNowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.parse_sitemap(b'<html/>')
 
+    def test_fetch_page_retries_transient_failures(self):
+        answers = [(502, b'', {}), OSError('timeout'), (200, b'<html></html>', {'Content-Type': 'text/html'})]
+        def fake_fetch(url):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        original = m.fetch
+        m.fetch = fake_fetch
+        try:
+            status, body, _ = m.fetch_page(m.ORIGIN + '/x', attempts=4, wait=0)
+        finally:
+            m.fetch = original
+        self.assertEqual(status, 200)
+        self.assertEqual(answers, [])
+
+    def test_fetch_page_does_not_retry_real_errors(self):
+        calls = []
+        def fake_fetch(url):
+            calls.append(url)
+            return 404, b'', {}
+        original = m.fetch
+        m.fetch = fake_fetch
+        try:
+            status, _, _ = m.fetch_page(m.ORIGIN + '/x', attempts=4, wait=0)
+        finally:
+            m.fetch = original
+        self.assertEqual(status, 404)
+        self.assertEqual(len(calls), 1)
+
+    def test_seo_fingerprint_ignores_tokens_and_counters(self):
+        page = (b'<html><head><title>BIOS X</title><meta name="description" content="Arquivo da BIOS X">'
+                b'<meta name="csrf-token" content="AAA"><link rel="canonical" href="https://x/bios/x"></head>'
+                b'<body><h1>BIOS X</h1><span>136 visualiza\xc3\xa7\xc3\xb5es</span></body></html>')
+        same = page.replace(b'AAA', b'BBB').replace(b'136', b'137')
+        base = m.seo_fingerprint('2026-12-01', page)
+        self.assertEqual(base, m.seo_fingerprint('2026-12-01', same))
+        self.assertNotEqual(base, m.seo_fingerprint('2026-12-07', page))
+        self.assertNotEqual(base, m.seo_fingerprint('2026-12-01', page.replace(b'Arquivo da BIOS X', b'Download da BIOS X')))
+        self.assertNotEqual(base, m.seo_fingerprint('2026-12-01', page.replace(b'<title>BIOS X', b'<title>BIOS X novo')))
+
 if __name__ == '__main__':
     unittest.main()

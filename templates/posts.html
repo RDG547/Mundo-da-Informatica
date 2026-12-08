@@ -84,9 +84,7 @@
                     {% if posts.items %}
                     <div class="posts-grid" id="all-posts-grid" data-load-more-endpoint="{{ url_for('api_posts') }}" data-next-page="{{ posts.next_num if posts.has_next else '' }}" data-has-next="{{ 'true' if posts.has_next else 'false' }}">
                         {% for post in posts.items %}
-                        {% with card_description_mode="all" %}
                         {% include "components/public_post_card.html" %}
-                        {% endwith %}
                         {% endfor %}
                     </div>
 

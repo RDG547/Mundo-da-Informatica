@@ -37,6 +37,49 @@ def fetch(url):
     except urllib.error.HTTPError as error:
         return error.code, b'', error.headers
 
+TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
+
+def fetch_page(url, attempts=8, wait=30):
+    """Busca uma página pública, repetindo em falhas temporárias.
+
+    Todo deploy no Render dispara este envio no mesmo minuto em que o servidor
+    é trocado. Como o serviço usa disco persistente, o Render para a instância
+    antiga antes de subir a nova, e o site fica fora do ar por cerca de 1 minuto.
+    Por isso espera até ~3,5 minutos pela volta; só então a falha é tratada como real.
+    """
+    for attempt in range(attempts):
+        try:
+            status, body, headers = fetch(url)
+        except OSError:
+            status, body, headers = 0, b'', {}
+        if status not in TRANSIENT_STATUSES and status != 0:
+            return status, body, headers
+        if attempt < attempts - 1:
+            time.sleep(wait)
+    return status, body, headers
+
+SEO_PATTERNS = (
+    rb'<title[^>]*>(.*?)</title>',
+    rb'<meta\b[^>]*name=["\'](?:description|robots)["\'][^>]*>',
+    rb'<link\b[^>]*rel=["\']canonical["\'][^>]*>',
+    rb'<meta\b[^>]*property=["\']og:(?:title|description|image|url)["\'][^>]*>',
+    rb'<h1\b[^>]*>(.*?)</h1>',
+)
+
+def seo_fingerprint(lastmod, html):
+    """Impressão digital do que importa para os buscadores.
+
+    O HTML completo muda a cada acesso (token CSRF, contador de visualizações),
+    então não serve para detectar mudança. Usa o lastmod do sitemap (muda quando
+    o post é editado) mais título, descrição, robots, canônico, Open Graph e H1
+    (mudam quando os templates de SEO mudam).
+    """
+    parts = [lastmod.encode('utf-8')]
+    for pattern in SEO_PATTERNS:
+        parts.extend(re.sub(rb'\s+', b' ', match.group(0)).strip()
+                     for match in re.finditer(pattern, html, re.I | re.S))
+    return hashlib.sha256(b'\n'.join(parts)).hexdigest()
+
 def allowed(url):
     u = urllib.parse.urlsplit(url)
     path = urllib.parse.unquote(u.path).lower()
@@ -89,14 +132,14 @@ def main():
         if not robots.can_fetch('Bingbot', url):
             raise RuntimeError('Sitemap URL disallowed by robots.txt: ' + url)
         if CONFIG['mode'] == 'html':
-            status, html, headers = fetch(url)
+            status, html, headers = fetch_page(url)
             if status != 200 or 'text/html' not in headers.get('Content-Type', '').lower():
                 raise RuntimeError('Public page not available: ' + url)
             if 'noindex' in headers.get('X-Robots-Tag', '').lower():
                 raise RuntimeError('Public page is noindex: ' + url)
             if re.search(rb'<meta\b[^>]*name=["\']robots["\'][^>]*content=["\'][^"\']*noindex', html, re.I):
                 raise RuntimeError('Public HTML is noindex: ' + url)
-            current[url] = hashlib.sha256(html).hexdigest()
+            current[url] = seo_fingerprint(current[url], html)
     previous = json.loads(STATE.read_text()) if STATE.exists() else {}
     if not isinstance(previous, dict):
         raise ValueError('Invalid submission state')
@@ -119,6 +162,8 @@ def main():
             if response.status not in (200, 202):
                 raise RuntimeError('Unexpected IndexNow status: ' + str(response.status))
             print('IndexNow HTTP', response.status, '| URLs accepted for processing:', len(pending))
+            for url in pending:
+                print('  enviada:', url)
     else:
         print('No changed public URLs; no IndexNow notification sent.')
     STATE.parent.mkdir(parents=True, exist_ok=True)

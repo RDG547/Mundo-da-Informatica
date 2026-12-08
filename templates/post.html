@@ -261,8 +261,8 @@
                         {% else %}
                         <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn-download-primary download-btn" data-action="download">
                             <i class="fas fa-download"></i>
-                            <span>{% if ds_access %}Baixar PDF{% else %}Download {{ (dl_files_detail[0].type if dl_files_detail else post.file_type) or 'Arquivo' }}{% endif %}</span>
-                            {% if ds_access %}{% elif dl_files_detail and dl_files_detail[0].format %}<span class="download-button-format">{{ dl_files_detail[0].format }}</span>{% elif post.file_extension %}<span class="download-button-format">{{ post.file_extension }}</span>{% endif %}
+                            <span>Download {{ (dl_files_detail[0].type if dl_files_detail else post.file_type) or 'Arquivo' }}</span>
+                            {% if dl_files_detail and dl_files_detail[0].format %}<span class="download-button-format">{{ dl_files_detail[0].format }}</span>{% elif post.file_extension %}<span class="download-button-format">{{ post.file_extension }}</span>{% endif %}
                             {% if dl_files_detail and dl_files_detail[0].size %}<span class="download-button-size">{{ dl_files_detail[0].size }}</span>{% endif %}
                         </a>
                         {% if ds_access %}
@@ -275,7 +275,6 @@
                             data-pdf-source-host="{{ ds_access.host }}">
                             <i class="fas fa-book-open" aria-hidden="true"></i>
                             <span>Abrir PDF</span>
-                            <span class="download-button-format">no site</span>
                         </a>
                         {% endif %}
                         {% endif %}

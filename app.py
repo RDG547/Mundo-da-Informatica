@@ -6816,6 +6816,19 @@ def datasheet_access_info(post):
     }
 
 
+def _card_pdf_payload(post):
+    """Dados do botão "Abrir" dos cards de Datasheet com PDF (janela do site)."""
+    info = datasheet_access_info(post)
+    if not info or info['kind'] != 'pdf':
+        return None
+    return {
+        'src': url_for('download_post', post_id=post.id, modo='pdf'),
+        'page': url_for('download_post', post_id=post.id, modo='visualizar'),
+        'source_url': info['pdf_url'],
+        'source_host': info['host'],
+    }
+
+
 def datasheet_pdf_available(post):
     """Mantido para compatibilidade: há PDF oficial para abrir no site."""
     info = datasheet_access_info(post)
@@ -9466,6 +9479,7 @@ def _serialize_posts(posts_list, favorite_post_ids):
             'thumbnail_url': optimize_public_thumbnail(img_url, 640),
             'download_link': url_for('download_post', post_id=post.id) if post.download_link else '',
             'datasheet_access': (datasheet_access_info(post) or {}).get('kind'),
+            'datasheet_pdf': _card_pdf_payload(post),
             'category_str': post.category_str or 'Geral',
             'category_icon': cat_icon,
             'post_url': post_link,

@@ -5,6 +5,7 @@
     <div class="pdf-viewer-toolbar" role="toolbar" aria-label="Controles do PDF">
         <h1 class="pdf-viewer-title">{{ viewer_post.title }}<small>PDF oficial · {{ source_host }}</small></h1>
         <div class="pdf-viewer-actions">
+            <button type="button" class="mdi-pdf-btn" data-pdf-find aria-label="Pesquisar no PDF" title="Pesquisar no PDF (Ctrl+F)"><i class="fas fa-search" aria-hidden="true"></i></button>
             <a class="mdi-pdf-btn" href="{{ post_link }}" title="Voltar ao post"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="mdi-pdf-label">Voltar</span></a>
             <button type="button" class="mdi-pdf-btn" data-pdf-zoom="-1" aria-label="Diminuir zoom"><i class="fas fa-search-minus" aria-hidden="true"></i></button>
             <span class="pdf-viewer-page-info" data-pdf-page-info aria-live="polite">–</span>

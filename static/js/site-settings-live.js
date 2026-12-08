@@ -157,13 +157,14 @@
         if (isLoginPage) return;
 
         if (settings.maintenance_mode === true) {
-            getMaintenanceOverlay();
+            const overlay = getMaintenanceOverlay();
+            if (!overlay.dataset.overflowSaved) { overlay.dataset.previousOverflow = document.body.style.overflow; overlay.dataset.overflowSaved = 'true'; }
             document.body.style.overflow = 'hidden';
             applyContactSettings(settings);
         } else {
-            document.getElementById('live-maintenance-overlay')?.remove();
+            const overlay = document.getElementById('live-maintenance-overlay');
+            if (overlay) { document.body.style.overflow = overlay.dataset.previousOverflow || ''; overlay.remove(); }
             document.getElementById('live-maintenance-overlay-style')?.remove();
-            document.body.style.overflow = '';
         }
     }
 
@@ -239,7 +240,7 @@
             });
             if (!response.ok) return;
             const data = await response.json().catch(() => ({}));
-            if (data.success && data.settings) applySettings(data.settings);
+            if (data.success && data.settings && JSON.stringify(data.settings) !== JSON.stringify(latestSettings)) applySettings(data.settings);
         } catch (_error) {
             // A próxima sincronização tentará novamente.
         } finally {

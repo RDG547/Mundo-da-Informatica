@@ -150,12 +150,38 @@ html.mdi-pdf-dock-max .scroll-top { visibility: hidden; opacity: 0; pointer-even
     html.mdi-pdf-dock-open .scroll-top { visibility: hidden; opacity: 0; pointer-events: none; }
 }
 
-/* Botão "Abrir" dos cards de Datasheet com PDF */
-.post-card .post-card-actions > .btn-open-pdf,
-.post-card .btn-open-pdf {
-    background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
-    color: #312e81;
-    border: 0;
+/* Keep the download and embedded viewer together, including narrow cards. */
+.post-card .post-card-actions.has-pdf-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.post-card .post-card-actions.has-pdf-actions > .btn { min-width:0!important; width:100%; max-width:100%; box-sizing:border-box; min-height:44px; padding:10px 5px!important; gap:5px; font-size:clamp(.78rem,2.5vw,.9rem); white-space:nowrap; }
+.post-card .post-card-actions.has-pdf-actions > .btn i { font-size:1rem; }
+.post-card .post-card-actions.has-pdf-actions > .post-card-details { grid-column:1/-1; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) { grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 44px; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) > .btn-download { grid-column:1/3; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) > .btn-open-pdf { grid-column:3/5; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) > .post-card-details { grid-column:1/4; }
+.post-card .post-card-actions.has-pdf-actions > .favorite-btn-card { grid-column:4; min-width:0; width:44px; }
+.post-card .btn-open-pdf, .btn-view-pdf {
+    background:var(--primary-accessible,var(--primary-color))!important;
+    color:#fff!important; border:0;
 }
-.post-card .post-card-actions > .btn-open-pdf:hover,
-.post-card .btn-open-pdf:hover { background: linear-gradient(135deg, #a5b4fc, #c4b5fd); color: #312e81; filter: saturate(1.2); }
+.post-card .btn-open-pdf:hover, .btn-view-pdf:hover {
+    background:var(--secondary-color,var(--primary-color))!important;
+    color:#fff!important;
+}
+
+.mdi-pdf-find { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:8px; background:var(--card-bg,#fff); border-bottom:1px solid rgba(var(--primary-rgb),.2); flex:0 0 auto; width:100%; box-sizing:border-box; }
+.mdi-pdf-find[hidden], .mdi-pdf-dock[data-state="min"] .mdi-pdf-find { display:none; }
+.mdi-pdf-find-input { flex:1 1 130px; min-width:0; width:100%; min-height:44px; padding:8px 10px; border-radius:var(--mdi-radius-control,10px); border:1px solid rgba(var(--primary-rgb),.4); color:var(--text-primary,#222); background:var(--card-bg,#fff); font:inherit; font-size:16px; }
+.mdi-pdf-find-input:focus-visible { outline:2px solid var(--primary-color); outline-offset:1px; }
+.mdi-pdf-find-count { font-size:.8rem; color:var(--text-primary,#222); overflow-wrap:anywhere; max-width:100%; }
+.mdi-pdf-find .mdi-pdf-btn { min-height:44px; min-width:44px; padding:8px; }
+.mdi-pdf-highlights { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:1; }
+.mdi-pdf-highlight { position:absolute; transform-origin:0 0; background:rgba(255,210,0,.42); border-radius:2px; }
+.mdi-pdf-highlight.is-active { background:rgba(255,151,0,.62); outline:1px solid #d97706; }
+.pdf-viewer-toolbar .mdi-pdf-find { border-radius:8px; }
+@media(max-width:480px) {
+    .mdi-pdf-find-input { flex-basis:100%; }
+    .mdi-pdf-find-count { flex:1 1 100px; }
+    .mdi-pdf-dock-tools { gap:4px; }
+    .mdi-pdf-dock-tools .mdi-pdf-btn { min-width:32px; min-height:44px; padding:6px; }
+}

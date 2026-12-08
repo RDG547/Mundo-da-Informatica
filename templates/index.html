@@ -207,68 +207,43 @@
         return html;
     }
 
-    function loadPage(page) {
+    async function loadPage(page) {
         if (isLoading || page === currentPage) return;
         isLoading = true;
-
         var grid = document.getElementById('recent-posts-grid');
-        var direction = page > currentPage ? 'left' : 'right';
-
-        grid.classList.add('slide-out-' + direction);
-
-        var section = document.querySelector('.recent-posts');
-        if (section) {
-            var offset = section.getBoundingClientRect().top + window.pageYOffset - 80;
-            window.scrollTo({ top: offset, behavior: 'smooth' });
+        if (!grid) { isLoading = false; return; }
+        grid.setAttribute('aria-busy', 'true');
+        try {
+            var response = await fetch('/api/recent-posts?page=' + page);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            var data = await response.json();
+            if (!data.success) throw new Error('API error');
+            if (!grid.isConnected || !container.isConnected) return;
+            var fragment = document.createDocumentFragment();
+            data.posts.forEach(function(post) { fragment.appendChild(buildCard(post, data.is_authenticated)); });
+            // Swap atomically: never leave an empty or transparent grid waiting for the network.
+            grid.replaceChildren(fragment);
+            var pgHTML = buildPaginationHTML(data.pagination);
+            if (paginationEl) paginationEl.innerHTML = pgHTML;
+            if (paginationTopEl) paginationTopEl.innerHTML = pgHTML;
+            currentPage = data.pagination.page;
+            container.dataset.currentPage = currentPage;
+            var url = currentPage > 1 ? '/?page=' + currentPage : '/';
+            history.replaceState({url:location.origin + url}, '', url);
+            if (window.dynamicLoader) window.dynamicLoader.currentUrl = location.href;
+            window.setupDownloadButtons?.();
+            var section = document.querySelector('.recent-posts');
+            if (section) {
+                var offset = section.getBoundingClientRect().top + window.pageYOffset - 80;
+                window.scrollTo({top:offset, behavior:'instant'});
+            }
+        } catch (error) {
+            console.error('Erro na paginação:', error);
+            window.showSiteToast?.('Não foi possível carregar os posts. Tente novamente.', 'error');
+        } finally {
+            isLoading = false;
+            grid.removeAttribute('aria-busy');
         }
-
-        fetch('/api/recent-posts?page=' + page)
-            .then(function(r) {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.json();
-            })
-            .then(function(data) {
-                if (!data.success) throw new Error('API error');
-
-                setTimeout(function() {
-                    grid.innerHTML = '';
-                    data.posts.forEach(function(post) {
-                        grid.appendChild(buildCard(post, data.is_authenticated));
-                    });
-
-                    var pgHTML = buildPaginationHTML(data.pagination);
-                    if (paginationEl) paginationEl.innerHTML = pgHTML;
-                    if (paginationTopEl) paginationTopEl.innerHTML = pgHTML;
-
-                    grid.className = 'posts-grid';
-                    grid.id = 'recent-posts-grid';
-                    // Force reflow then add slide-in
-                    void grid.offsetWidth;
-                    grid.classList.add('slide-in-' + direction);
-
-                    currentPage = page;
-                    container.dataset.currentPage = page;
-
-                    var url = page > 1 ? '/?page=' + page : '/';
-                    history.replaceState(null, '', url);
-
-                    if (typeof window.setupDownloadButtons === 'function') {
-                        window.setupDownloadButtons();
-                    }
-
-                    setTimeout(function() {
-                        grid.classList.remove('slide-in-' + direction);
-                        isLoading = false;
-                    }, 350);
-                }, 300);
-            })
-            .catch(function(err) {
-                console.error('Erro na paginação:', err);
-                window.location.assign(page > 1 ? '/?page=' + page : '/');
-                grid.className = 'posts-grid';
-                grid.id = 'recent-posts-grid';
-                isLoading = false;
-            });
     }
 
     function handlePaginationClick(ev) {

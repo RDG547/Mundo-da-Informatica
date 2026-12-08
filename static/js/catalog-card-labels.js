@@ -19,7 +19,7 @@
         for (const badge of badges) {
             if (observed.has(badge)) continue;
             observed.add(badge);
-            const label = badge.textContent.trim();
+            const label = badge.title || badge.textContent.trim();
             if (!label) continue;
             badge.title = label;
             const track = document.createElement('span');
@@ -38,8 +38,8 @@
     const observer = new MutationObserver(records => {
         for (const record of records) {
             for (const node of record.removedNodes) if (node.nodeType === 1) {
-                if (node.matches(selector)) resize.unobserve(node);
-                node.querySelectorAll(selector).forEach(el => resize.unobserve(el));
+                if (node.matches(selector) && !node.isConnected) { resize.unobserve(node); observed.delete(node); }
+                node.querySelectorAll(selector).forEach(el => { if (!el.isConnected) { resize.unobserve(el); observed.delete(el); } });
             }
             for (const node of record.addedNodes) if (node.nodeType === 1) setup(node);
         }

@@ -523,3 +523,69 @@ def test_global_admin_confirmation_cancels_destructive_form(browser_page, client
     dialog.locator('[data-mdi-confirm-accept]').click()
     expect(dialog).not_to_be_visible()
     assert page.evaluate("window.__confirmRequests") == 0
+
+
+@pytest.mark.parametrize('width', [320, 390, 1440])
+def test_pdf_card_pair_and_text_search(browser_page, catalog, width):
+    page = browser_page
+    page.set_viewport_size({'width':width,'height':844})
+    ready(page,'/')
+    page.evaluate("""() => {
+        const grid=document.getElementById('recent-posts-grid');
+        const post={id:987,title:'PDF de teste',post_url:'/post/987',image_url:'/static/images/posts/default.jpg',category_icon:'fas fa-file-alt',category_str:'Datasheet',content:'Teste',download_link:'/download/987',datasheet_pdf:{page:'/download/987?modo=visualizar',src:'/download/987?modo=pdf'},download_files:[]};
+        grid.prepend(window.MdiPostCard.build(post,true));
+    }""")
+    card=page.locator('[data-post-card-id="987"]')
+    download=card.locator('.btn-download')
+    open_pdf=card.locator('.btn-open-pdf')
+    a,b=download.bounding_box(),open_pdf.bounding_box()
+    assert a and b and abs(a['y']-b['y']) < 2 and a['x']+a['width'] <= b['x']+1
+    assert abs(a['width']-b['width']) < 3
+    no_overflow(page,'pdf card pair')
+    # Local deterministic PDF.js interface fixture; no external PDF fetch or quota changes.
+    page.route('**/test-pdf-fixture',lambda route:route.fulfill(status=200,content_type='application/pdf',body=b'%PDF-1.7'))
+    page.evaluate("""() => {
+        window.pdfjsLib={
+            GlobalWorkerOptions:{},
+            getDocument(){return {promise:Promise.resolve({
+                numPages:2,
+                getPage(number){return Promise.resolve({
+                    getViewport({scale}){return {width:600*scale,height:800*scale,convertToViewportPoint:(x,y)=>[x*scale,(800-y)*scale]};},
+                    getTextContent(){return Promise.resolve({items:[{str:number===1?'BIOS Lenovo BIOS':'BIOS Acer',width:180,transform:[12,0,0,12,20,740]}]});},
+                    render(){return {promise:Promise.resolve(),cancel(){}};}
+                });},destroy(){return Promise.resolve();}
+            })};}
+        };
+        window.MdiPdfViewer.open({src:'/test-pdf-fixture',title:'PDF de teste'});
+    }""")
+    dock=page.locator('.mdi-pdf-dock')
+    expect(dock.locator('.mdi-pdf-sheet')).to_have_count(2)
+    dock.locator('[data-dock-action="find"]').click()
+    field=dock.locator('.mdi-pdf-find-input')
+    field.fill('bios')
+    expect(dock.locator('.mdi-pdf-find-count')).to_have_text('1 / 3')
+    expect(dock.locator('.mdi-pdf-highlight.is-active')).to_be_visible()
+    dock.get_by_role('button',name='Próxima ocorrência').click()
+    expect(dock.locator('.mdi-pdf-find-count')).to_have_text('2 / 3')
+    dock.get_by_role('button',name='Próxima ocorrência').click()
+    expect(dock.locator('.mdi-pdf-find-count')).to_have_text('3 / 3')
+    assert dock.locator('[data-page="2"] .mdi-pdf-highlight.is-active').count() == 1
+    field.fill('nao-existe')
+    expect(dock.locator('.mdi-pdf-find-count')).to_have_text('Nenhum resultado')
+    no_overflow(page,'pdf search')
+    field.press('Escape')
+    expect(dock.locator('.mdi-pdf-find')).not_to_be_visible()
+    expect(dock).to_be_visible()
+
+
+def test_background_catalogue_update_preserves_home_grid(browser_page, catalog):
+    page=browser_page
+    ready(page,'/')
+    page.evaluate("""() => {
+        window.originalGrid=document.getElementById('recent-posts-grid');
+        window.originalCard=window.originalGrid.firstElementChild;
+    }""")
+    assert page.evaluate("() => window.dynamicLoader.refreshPublicCatalogue(true)")
+    assert page.evaluate("window.originalGrid === document.getElementById('recent-posts-grid')")
+    assert page.evaluate("window.originalCard === document.getElementById('recent-posts-grid').firstElementChild")
+    assert page.evaluate("getComputedStyle(document.querySelector('.main-content-container')).visibility") == 'visible'

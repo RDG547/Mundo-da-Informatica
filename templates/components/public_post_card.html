@@ -1,5 +1,6 @@
 {% set card_description = post.content if card_description_mode|default("home") == "home" else (post.short_description or post.content) %}
 {% set card_files = get_public_download_files(post) %}
+{% set card_ds_access = datasheet_access_info(post) if post.download_link else none %}
 <div class="post-card" data-post-card-id="{{ post.id }}">
     <div class="post-image">
         {% if card_description_mode|default("home") == "all" and not post.image_url %}
@@ -47,7 +48,7 @@
             <div class="post-description-title">Descrição</div>
             <div class="post-description-text">{% if card_description_mode|default("home") == "category" %}{{ card_description|card_text }}{% elif card_description_mode|default("home") == "all" %}{{ card_description|card_text|truncate(220, True) }}{% else %}{{ card_description|card_text|truncate(160, True) }}{% endif %}</div>
         </div>
-        <div class="post-card-actions">
+        <div class="post-card-actions{% if card_ds_access and card_ds_access.kind == 'pdf' and card_files|length <= 1 %} has-pdf-actions{% endif %}">
             {% if post.download_link %}
             {% if card_files and card_files|length > 1 %}
             <button type="button" class="btn btn-download download-btn multi-download-trigger"
@@ -58,7 +59,6 @@
                 <i class="fas fa-download"></i> Download
             </button>
             {% else %}
-            {% set card_ds_access = datasheet_access_info(post) %}
             {% if card_ds_access and card_ds_access.kind == 'page' %}
             <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn btn-download download-btn" data-action="download" target="_blank" rel="noopener" title="Abre a página oficial do datasheet em outra aba">
                 <i class="fas fa-external-link-alt"></i> Abrir

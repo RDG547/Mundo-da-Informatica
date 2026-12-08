@@ -57,6 +57,28 @@ def fetch_page(url, attempts=4, wait=15):
             time.sleep(wait)
     return status, body, headers
 
+SEO_PATTERNS = (
+    rb'<title[^>]*>(.*?)</title>',
+    rb'<meta\b[^>]*name=["\'](?:description|robots)["\'][^>]*>',
+    rb'<link\b[^>]*rel=["\']canonical["\'][^>]*>',
+    rb'<meta\b[^>]*property=["\']og:(?:title|description|image|url)["\'][^>]*>',
+    rb'<h1\b[^>]*>(.*?)</h1>',
+)
+
+def seo_fingerprint(lastmod, html):
+    """Impressão digital do que importa para os buscadores.
+
+    O HTML completo muda a cada acesso (token CSRF, contador de visualizações),
+    então não serve para detectar mudança. Usa o lastmod do sitemap (muda quando
+    o post é editado) mais título, descrição, robots, canônico, Open Graph e H1
+    (mudam quando os templates de SEO mudam).
+    """
+    parts = [lastmod.encode('utf-8')]
+    for pattern in SEO_PATTERNS:
+        parts.extend(re.sub(rb'\s+', b' ', match.group(0)).strip()
+                     for match in re.finditer(pattern, html, re.I | re.S))
+    return hashlib.sha256(b'\n'.join(parts)).hexdigest()
+
 def allowed(url):
     u = urllib.parse.urlsplit(url)
     path = urllib.parse.unquote(u.path).lower()
@@ -116,7 +138,7 @@ def main():
                 raise RuntimeError('Public page is noindex: ' + url)
             if re.search(rb'<meta\b[^>]*name=["\']robots["\'][^>]*content=["\'][^"\']*noindex', html, re.I):
                 raise RuntimeError('Public HTML is noindex: ' + url)
-            current[url] = hashlib.sha256(html).hexdigest()
+            current[url] = seo_fingerprint(current[url], html)
     previous = json.loads(STATE.read_text()) if STATE.exists() else {}
     if not isinstance(previous, dict):
         raise ValueError('Invalid submission state')

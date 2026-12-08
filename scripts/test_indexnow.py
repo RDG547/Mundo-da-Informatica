@@ -49,5 +49,16 @@ class IndexNowTests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(len(calls), 1)
 
+    def test_seo_fingerprint_ignores_tokens_and_counters(self):
+        page = (b'<html><head><title>BIOS X</title><meta name="description" content="Arquivo da BIOS X">'
+                b'<meta name="csrf-token" content="AAA"><link rel="canonical" href="https://x/bios/x"></head>'
+                b'<body><h1>BIOS X</h1><span>136 visualiza\xc3\xa7\xc3\xb5es</span></body></html>')
+        same = page.replace(b'AAA', b'BBB').replace(b'136', b'137')
+        base = m.seo_fingerprint('2026-12-01', page)
+        self.assertEqual(base, m.seo_fingerprint('2026-12-01', same))
+        self.assertNotEqual(base, m.seo_fingerprint('2026-12-07', page))
+        self.assertNotEqual(base, m.seo_fingerprint('2026-12-01', page.replace(b'Arquivo da BIOS X', b'Download da BIOS X')))
+        self.assertNotEqual(base, m.seo_fingerprint('2026-12-01', page.replace(b'<title>BIOS X', b'<title>BIOS X novo')))
+
 if __name__ == '__main__':
     unittest.main()

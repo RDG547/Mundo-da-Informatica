@@ -615,16 +615,24 @@ if (typeof window.DynamicLoader !== 'undefined') {
                 card.dataset.postCardId, card.querySelector('h3 a')?.textContent,
                 card.querySelector('h3 a')?.getAttribute('href'),
                 card.querySelector('.post-description-text')?.textContent.trim(),
-                card.querySelector('.post-category')?.textContent.replace(/\s+/g,' ').trim(),
+                card.querySelector('.post-category > span:not(.download-types-badge)')?.textContent.trim(),
+                card.querySelector('.download-types-badge')?.title || card.querySelector('.download-types-badge')?.textContent.trim(),
                 card.querySelector('.post-image img')?.getAttribute('src'),
+                card.querySelector('.post-meta span')?.textContent.trim(),
                 card.querySelector('.post-board-code')?.textContent.trim(),
                 !!card.querySelector('.verified-resource-badge'),
                 Array.from(card.querySelectorAll('.post-card-actions a,.post-card-actions button'), button => [button.getAttribute('href'),button.textContent.trim(),button.dataset.downloadFiles,button.dataset.pdfSrc,button.classList.contains('favorited')])
             ]);
             const oldCards = Array.from(grid.children);
             const newCards = Array.from(incoming.children);
+            const oldById = new Map(oldCards.map(card => [card.dataset.postCardId, card]));
+            newCards.forEach(card => {
+                const old = oldById.get(card.dataset.postCardId);
+                const views = card.querySelector('.post-meta span:nth-child(2)');
+                const current = old?.querySelector('.post-meta span:nth-child(2)');
+                if (current && views && current.textContent.trim() !== views.textContent.trim()) current.innerHTML = views.innerHTML;
+            });
             if (oldCards.map(signature).join('|') !== newCards.map(signature).join('|')) {
-                const oldById = new Map(oldCards.map(card => [card.dataset.postCardId, card]));
                 const fragment = document.createDocumentFragment();
                 newCards.forEach(card => {
                     const old = oldById.get(card.dataset.postCardId);

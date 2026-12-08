@@ -9512,7 +9512,13 @@ def datasheet_library():
 @app.route('/datasheet/<string:slug>')
 @limiter.limit("1000 per day; 180 per hour", methods=['GET', 'HEAD'])
 def datasheet_component_detail(slug):
-    component = ElectronicComponent.query.filter_by(slug=slug, is_published=True).first_or_404()
+    component = ElectronicComponent.query.filter_by(slug=slug, is_published=True).first()
+    if component is None:
+        # Posts manuais da categoria Datasheet compartilham o prefixo
+        # /datasheet/<slug> com a rota de componentes. Sem um componente
+        # publicado correspondente, delega para a página normal do post;
+        # post_by_slug mantém o 404 e o redirecionamento canônico.
+        return post_by_slug('datasheet', slug)
     attribution_names = []
     for source_record in component.source_records:
         source_config = DatasheetProviderConfig.query.filter_by(provider_name=source_record.provider).first()

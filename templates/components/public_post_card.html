@@ -45,7 +45,7 @@
         </div>
         <div class="post-description-section">
             <div class="post-description-title">Descrição</div>
-            <div class="post-description-text">{% if card_description_mode|default("home") == "category" %}{{ card_description|striptags }}{% elif card_description_mode|default("home") == "all" %}{{ card_description|striptags|truncate(220, True) }}{% else %}{{ card_description|striptags|truncate(160, True) }}{% endif %}</div>
+            <div class="post-description-text">{% if card_description_mode|default("home") == "category" %}{{ card_description|card_text }}{% elif card_description_mode|default("home") == "all" %}{{ card_description|card_text|truncate(220, True) }}{% else %}{{ card_description|card_text|truncate(160, True) }}{% endif %}</div>
         </div>
         <div class="post-card-actions">
             {% if post.download_link %}

@@ -8,7 +8,7 @@
         return;
     }
 
-    function buildPostCard(post, isAuthenticated, mode = 'category') {
+    function buildPostCard(post, isAuthenticated, mode = 'home') {
         const card = window.MdiPostCard.build(post, isAuthenticated, mode);
         card.style.opacity = '0';
         card.style.transform = 'translateY(20px)';
@@ -63,7 +63,8 @@
 
                     const appendedCards = [];
                     data.posts.forEach(function (post) {
-                        const card = buildPostCard(post, data.is_authenticated, grid.id === 'all-posts-grid' ? 'all' : 'category');
+                        // Categoria e /posts usam o mesmo card da página inicial.
+                        const card = buildPostCard(post, data.is_authenticated, 'home');
                         grid.appendChild(card);
                         appendedCards.push(card);
                     });

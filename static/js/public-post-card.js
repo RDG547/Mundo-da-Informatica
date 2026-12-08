@@ -6,13 +6,16 @@
         return document.createElement(tagName);
     }
 
+    // Mesma regra de html_to_card_text no servidor: blocos e <br> viram espaço,
+    // para não juntar palavras ("InformaçõesRT8206").
+    const BLOCK_TAG = /<\s*(?:br|hr|\/?\s*(?:p|div|li|ul|ol|h[1-6]|tr|td|th|dd|dt|dl|table|blockquote|pre|section|article|header|footer))\b[^>]*>/gi;
     function stripHtml(html) {
         const temp = createElement('div');
-        temp.innerHTML = html || '';
-        return temp.textContent || temp.innerText || '';
+        temp.innerHTML = String(html || '').replace(BLOCK_TAG, ' $& ');
+        return (temp.textContent || temp.innerText || '').replace(/\s+/g, ' ').trim();
     }
 
-    function buildPostCard(post, isAuthenticated, mode = 'category') {
+    function buildPostCard(post, isAuthenticated, mode = 'home') {
         const card = createElement('div');
         card.className = 'post-card';
         card.dataset.postCardId = post.id;

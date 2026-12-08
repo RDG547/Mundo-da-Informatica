@@ -54,6 +54,7 @@ try:
 except ImportError:
     pass
 
+from markupsafe import Markup
 from werkzeug.security import generate_password_hash, check_password_hash
 # Importar url_parse baseado na versão disponível
 from urllib.parse import quote, urlparse as url_parse
@@ -5850,6 +5851,28 @@ def inject_global_data():
         **admin_data
     )
 
+_CARD_TEXT_BLOCK_TAG_RE = re.compile(
+    r'<\s*(?:br|hr|/?\s*(?:p|div|li|ul|ol|h[1-6]|tr|td|th|dd|dt|dl|table|blockquote|pre|section|article|header|footer))\b[^>]*>',
+    re.IGNORECASE,
+)
+
+
+def html_to_card_text(value):
+    """Texto puro para cards e prévias.
+
+    O striptags comum junta blocos vizinhos ("<div>Informações</div><div>RT8206"
+    vira "InformaçõesRT8206"). Aqui cada tag de bloco ou quebra de linha vira um
+    espaço antes da remoção do HTML; tags inline continuam sem espaço.
+    """
+    html = _CARD_TEXT_BLOCK_TAG_RE.sub(lambda match: f' {match.group(0)} ', str(value or ''))
+    return Markup(html).striptags()
+
+
+@app.template_filter('card_text')
+def card_text_filter(value):
+    return html_to_card_text(value)
+
+
 # Adicione isso na seção de inicialização da aplicação, próximo ao início do arquivo
 @app.template_filter('initials')
 def initials_filter(name):
@@ -9290,8 +9313,8 @@ def _serialize_posts(posts_list, favorite_post_ids):
         elif post.category_str in icon_map:
             cat_icon = icon_map[post.category_str]
 
-        content_text = Markup(post.content or '').striptags()
-        short_text = Markup(getattr(post, 'short_description', None) or post.content or '').striptags()
+        content_text = html_to_card_text(post.content)
+        short_text = html_to_card_text(getattr(post, 'short_description', None) or post.content)
         posts_data.append({
             'id': post.id,
             'title': post.title,

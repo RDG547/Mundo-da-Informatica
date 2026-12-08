@@ -95,9 +95,6 @@
                         if (typeof item.str !== 'string' || !item.str) continue;
                         // Preserve words split across PDF text runs; line endings become spaces.
                         const value = normalize(item.str);
-                        if (text && !text.endsWith(' ') && value.startsWith(' ')) {
-                            // Existing leading whitespace is sufficient.
-                        }
                         const start = text.length;
                         text += value;
                         chunks.push({item,start,end:text.length});
@@ -199,6 +196,8 @@
 
         function render(sheet) {
             if (!doc || !sheet || sheet.renderedScale === sheet.scale) return;
+            if (sheet.pendingScale === sheet.scale) return;
+            sheet.pendingScale = sheet.scale;
             const pdf = doc;
             const version = documentVersion;
             const scale = sheet.scale;
@@ -220,9 +219,10 @@
                     sheet.node.querySelector('canvas')?.remove();
                     sheet.node.prepend(canvas);
                     sheet.renderedScale = scale;
+                    sheet.pendingScale = null;
                     tasks.delete(sheet.number);
                 });
-            }).catch(() => { /* cancelada por zoom ou fechamento */ });
+            }).catch(() => { if (sheet.pendingScale === scale) sheet.pendingScale = null; });
         }
 
         function currentPage() {
@@ -325,7 +325,7 @@
         previous.disabled=next.disabled=true;
         panel.append(input,count,previous,next,close);
         let timer;
-        const run=()=>{clearTimeout(timer); reader.find(input.value);};
+        const run=()=>{clearTimeout(timer); timer=null; reader.find(input.value);};
         const hide=()=>{clearTimeout(timer);panel.hidden=true;button.setAttribute('aria-expanded','false');input.value='';reader.clearSearch();button.focus({preventScroll:true});};
         const show=()=>{panel.hidden=false;button.setAttribute('aria-expanded','true');input.focus();input.select();};
         button.setAttribute('aria-expanded','false');
@@ -365,13 +365,14 @@
         return link;
     }
 
-    function openDocument(src, reader, statusEl, startPage) {
+    function openDocument(src, reader, statusEl, startPage, isCurrent = () => true) {
         statusMessage(statusEl, 'Carregando o PDF…');
         return fetchPdf(src)
             .then((buffer) => loadPdfjs().then((pdfjs) => pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false }).promise))
-            .then((doc) => reader.load(doc, startPage))
-            .then(() => { statusEl.hidden = true; })
+            .then((doc) => { if (!isCurrent()) return doc.destroy(); return reader.load(doc, startPage); })
+            .then(() => { if (isCurrent()) statusEl.hidden = true; })
             .catch((error) => {
+                if (!isCurrent()) return;
                 if (error && error.limit) {
                     statusMessage(statusEl, error.message, actionLink('/planos', 'fa-crown', 'Ver planos', false));
                     return;
@@ -484,6 +485,7 @@
             this.build();
             const same = this.opts && this.loaded && this.opts.src === opts.src;
             if (!same) {
+                this.requestVersion = (this.requestVersion || 0) + 1;
                 this.search.reset();
                 this.reader.destroy();
                 this.loaded = false;
@@ -495,7 +497,9 @@
 
         load(startPage) {
             this.loaded = true;
-            openDocument(this.opts.src, this.reader, this.els.status, startPage).then(() => this.sync());
+            const request = (this.requestVersion || 0) + 1;
+            this.requestVersion = request;
+            openDocument(this.opts.src, this.reader, this.els.status, startPage, () => this.requestVersion === request && !!this.opts).then(() => this.sync());
         },
 
         setState(state) {
@@ -527,6 +531,7 @@
 
         close() {
             if (!this.root) return;
+            this.requestVersion = (this.requestVersion || 0) + 1;
             this.search.reset();
             this.reader.destroy();
             this.loaded = false;

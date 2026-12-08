@@ -78,6 +78,20 @@
     .chat-message,.chat-message-text { overflow-wrap:anywhere; }
     .chat-room-tabs,.tabs-nav,.admin-settings-tabs { max-width:100%; overflow-x:auto; }
     .admin-page .admin-content { padding:12px!important; }
+    /* Admin no celular: cabeçalhos, estatísticas, abas e filtros quebram linha em vez de passar da tela. */
+    .admin-page .header-actions,.admin-page .header-actions .action-buttons,.admin-page .quick-stats { flex-wrap:wrap; min-width:0; max-width:100%; }
+    .admin-page .header-actions .action-buttons > .btn-admin { flex:1 1 140px; min-width:0; justify-content:center; }
+    .admin-page .quick-stats { margin-right:0; }
+    .admin-page .quick-stats > .stat-item { flex:1 1 calc(50% - 1rem); min-width:0; }
+    .admin-page .tabs-nav { flex-wrap:wrap; min-width:0; }
+    .admin-page .tabs-nav .tab-btn { flex:1 1 auto; min-width:0; }
+    .admin-page .settings-workspace { grid-template-columns:minmax(0,1fr)!important; }
+    .admin-page .settings-workspace > * { min-width:0; max-width:100%; }
+    .admin-page .admin-card-header .header-right { flex:1 1 100%; min-width:0; max-width:100%; box-sizing:border-box; }
+    .admin-page .header-right .filter-controls,.admin-page .header-right .bulk-actions { flex-wrap:wrap; min-width:0; max-width:100%; }
+    .admin-page .header-right .search-bar-advanced,.admin-page .header-right .filter-dropdown { flex:1 1 100%; min-width:0; max-width:100%; }
+    .admin-page .header-right .search-input-container { min-width:0; max-width:100%; }
+    .admin-page .header-right .bulk-actions > .btn-admin { flex:1 1 140px; min-width:0; justify-content:center; white-space:normal; }
     .admin-page .stats-grid,.admin-page .stats-grid.enhanced { grid-template-columns:minmax(0,1fr)!important; }
     .admin-page .admin-card-body,.admin-page .admin-card-header { min-width:0; padding:12px!important; }
     .home-page-btn,.filter-btn,.profile-admin-sidebar .admin-nav-item { min-height:44px; }

@@ -119,7 +119,15 @@
                 downloadLink.href = post.download_link;
                 downloadLink.className = 'btn btn-download download-btn';
                 downloadLink.dataset.action = 'download';
-                downloadLink.innerHTML = '<i class="fas fa-download"></i> Download';
+                if (post.datasheet_access === 'page') {
+                    // Datasheet sem PDF direto: abre a página oficial em outra aba.
+                    downloadLink.target = '_blank';
+                    downloadLink.rel = 'noopener';
+                    downloadLink.title = 'Abre a página oficial do datasheet em outra aba';
+                    downloadLink.innerHTML = '<i class="fas fa-external-link-alt"></i> Abrir';
+                } else {
+                    downloadLink.innerHTML = '<i class="fas fa-download"></i> Download';
+                }
                 buttons.appendChild(downloadLink);
             }
         }

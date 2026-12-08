@@ -5830,6 +5830,7 @@ def inject_global_data():
         get_image_url=get_image_url,  # Adicionar helper de imagens
         get_public_download_files=get_public_download_files,
         datasheet_pdf_available=datasheet_pdf_available,
+        datasheet_access_info=datasheet_access_info,
         hex_to_rgb=hex_to_rgb_string,
         whatsapp_link_from_phone=whatsapp_link_from_phone,
         config=config,
@@ -6795,11 +6796,30 @@ def _official_pdf_candidate(reference_url):
     return None
 
 
-def datasheet_pdf_available(post):
-    """Mostra o botão "Abrir no navegador" só quando há PDF oficial conhecido."""
+def datasheet_access_info(post):
+    """Como o Datasheet abre: 'pdf' (baixar + abrir embutido) ou 'page' (abrir site oficial).
+
+    Retorna None para posts que não são Datasheet ou sem link.
+    """
     if not _is_public_reference_post(post) or not getattr(post, 'download_link', None):
-        return False
-    return bool(_official_pdf_candidate(normalize_download_url(post.download_link)))
+        return None
+    reference_url = normalize_download_url(post.download_link)
+    if not reference_url or not reference_url.startswith(('http://', 'https://')):
+        return None
+    pdf_url = _official_pdf_candidate(reference_url)
+    target = pdf_url or reference_url
+    return {
+        'kind': 'pdf' if pdf_url else 'page',
+        'pdf_url': pdf_url,
+        'reference_url': reference_url,
+        'host': (url_parse(target).hostname or '').removeprefix('www.'),
+    }
+
+
+def datasheet_pdf_available(post):
+    """Mantido para compatibilidade: há PDF oficial para abrir no site."""
+    info = datasheet_access_info(post)
+    return bool(info and info['kind'] == 'pdf')
 
 
 def _stream_official_pdf(technical_file, pdf_url, disposition):
@@ -6862,9 +6882,18 @@ def _deliver_public_reference(technical_file, mode='download'):
     if not reference_url:
         abort(404)
     pdf_url = _official_pdf_candidate(reference_url)
+    if mode == 'pdf' and not pdf_url:
+        return jsonify({'success': False, 'message': 'Este datasheet não tem PDF para abrir no site.', 'source_url': reference_url}), 404
     denied = _count_public_reference_use(technical_file)
     if denied is not None:
         return denied
+    if mode == 'pdf':
+        # Visualizador flutuante do site: PDF na mesma origem, exibido inline.
+        try:
+            return _stream_official_pdf(technical_file, pdf_url, 'inline')
+        except StorageError as exc:
+            app.logger.warning('PDF oficial indisponível para visualização (%s): %s', technical_file.id, exc)
+            return jsonify({'success': False, 'message': 'A fonte oficial não respondeu agora.', 'source_url': pdf_url}), 502
     if mode == 'view' and pdf_url:
         post = technical_file.post
         g.seo_robots_override = 'noindex,nofollow,noarchive'
@@ -6970,7 +6999,7 @@ def download_technical_file(file_id):
 
 
 def _requested_delivery_mode():
-    return 'view' if request.args.get('modo') == 'visualizar' else 'download'
+    return {'visualizar': 'view', 'pdf': 'pdf'}.get(request.args.get('modo'), 'download')
 
 
 @app.route('/download/file/<int:file_id>/pdf')
@@ -9436,6 +9465,7 @@ def _serialize_posts(posts_list, favorite_post_ids):
             'image_url': img_url,
             'thumbnail_url': optimize_public_thumbnail(img_url, 640),
             'download_link': url_for('download_post', post_id=post.id) if post.download_link else '',
+            'datasheet_access': (datasheet_access_info(post) or {}).get('kind'),
             'category_str': post.category_str or 'Geral',
             'category_icon': cat_icon,
             'post_url': post_link,

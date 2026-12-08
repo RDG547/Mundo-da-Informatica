@@ -662,14 +662,48 @@ def test_datasheet_pdf_opens_in_browser_viewer_with_plan_limits(client, monkeypa
     assert _downloads_of(free_id) == 1
 
 
-def test_open_in_browser_button_only_for_datasheets_with_official_pdf(client):
+def test_datasheet_buttons_follow_access_type(client):
     _create_datasheet_post("opa228-botao", "https://www.ti.com/product/OPA228")
     _create_datasheet_post("ao3400-botao", "https://www.aosmd.com/res/datasheets/AO3400.pdf")
     _create_datasheet_post("bss123-botao", "https://www.nexperia.com/product/BSS123")
 
-    assert "Abrir no navegador" in client.get("/datasheet/opa228-botao").get_data(as_text=True)
-    assert "Abrir no navegador" in client.get("/datasheet/ao3400-botao").get_data(as_text=True)
-    assert "Abrir no navegador" not in client.get("/datasheet/bss123-botao").get_data(as_text=True)
+    for slug in ("opa228-botao", "ao3400-botao"):
+        body = client.get(f"/datasheet/{slug}").get_data(as_text=True)
+        assert "Baixar PDF" in body and "Abrir PDF" in body, slug
+        assert 'data-pdf-viewer="true"' in body
+        assert "modo=pdf" in body
+    page_body = client.get("/datasheet/bss123-botao").get_data(as_text=True)
+    assert "Abrir datasheet" in page_body
+    assert "nexperia.com" in page_body
+    assert "Abrir PDF" not in page_body and "Baixar PDF" not in page_body
+    assert 'target="_blank"' in page_body
+
+    category = client.get("/categoria/datasheet").get_data(as_text=True)
+    assert "fa-external-link-alt\"></i> Abrir" in category
+    payload = client.get("/api/category-posts/Datasheet?page=1").get_json()
+    kinds = {post["title"]: post["datasheet_access"] for post in payload["posts"]}
+    assert kinds["BSS123-BOTAO Datasheet"] == "page"
+    assert kinds["OPA228-BOTAO Datasheet"] == "pdf"
+
+
+def test_embedded_pdf_mode_streams_inline_and_counts_once(client, monkeypatch):
+    _use_fake_storage(monkeypatch, TI_PDF)
+    pdf_post = _create_datasheet_post("opa228-embutido", "https://www.ti.com/product/OPA228")
+    page_post = _create_datasheet_post("bss84-embutido", "https://www.nexperia.com/product/BSS84")
+    free_id = create_user("free_embutido", plan="free")
+    login_session(client, free_id)
+
+    first = client.get(f"/download/{pdf_post}?modo=pdf", headers={"X-Requested-With": "XMLHttpRequest"})
+    again = client.get(f"/download/{pdf_post}?modo=pdf", headers={"X-Requested-With": "XMLHttpRequest"})
+    no_pdf = client.get(f"/download/{page_post}?modo=pdf", headers={"X-Requested-With": "XMLHttpRequest"})
+
+    assert first.status_code == 200
+    assert first.headers["Content-Disposition"].startswith("inline;")
+    assert first.data == b"%PDF-1.7"
+    assert again.status_code == 200
+    assert no_pdf.status_code == 404
+    assert no_pdf.get_json()["source_url"] == "https://www.nexperia.com/product/BSS84"
+    assert _downloads_of(free_id) == 1
 
 
 def test_repeated_datasheet_click_counts_once_and_is_not_blocked(client, monkeypatch):

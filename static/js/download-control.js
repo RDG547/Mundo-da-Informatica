@@ -269,12 +269,36 @@ window.setupDownloadButtons = function setupDownloadButtons() {
                 // Marcar como processando
                 button.dataset.downloading = 'true';
 
+                // PDF embutido no site (Datasheet) e links que abrem em outra aba.
+                const opensPdfViewer = button.dataset.pdfViewer === 'true' && window.MdiPdfViewer;
+                // A aba precisa ser aberta ainda dentro do clique (antes do await),
+                // senão o navegador a bloqueia como pop-up.
+                let newTab = null;
+                if (!opensPdfViewer && button.target === '_blank') {
+                    newTab = window.open('', '_blank');
+                }
+
                 // VERIFICAR LIMITE PRIMEIRO, antes de qualquer navegação
                 const canDownload = await checkDownloadLimit(button.href || button.dataset.href);
 
                 if (!canDownload) {
+                    if (newTab) newTab.close();
                     button.dataset.downloading = 'false';
                     return false; // Modal já foi exibido, não fazer nada mais
+                }
+
+                if (opensPdfViewer) {
+                    window.MdiPdfViewer.open({
+                        src: button.dataset.pdfSrc,
+                        title: button.dataset.pdfTitle,
+                        downloadUrl: button.dataset.pdfDownload,
+                        sourceUrl: button.dataset.pdfSource,
+                        sourceHost: button.dataset.pdfSourceHost,
+                        pageUrl: button.href,
+                    });
+                    setTimeout(() => { refreshDownloadHistory(); }, 1500);
+                    button.dataset.downloading = 'false';
+                    return false;
                 }
 
                 // Apenas se passou na verificação, fazer navegação manual
@@ -284,7 +308,12 @@ window.setupDownloadButtons = function setupDownloadButtons() {
                     if (typeof window.trackSiteEvent === 'function') {
                         window.trackSiteEvent('download', {content_id: postIdMatch ? postIdMatch[1] : undefined});
                     }
-                    window.location.href = downloadUrl;
+                    if (newTab) {
+                        newTab.opener = null;
+                        newTab.location.href = downloadUrl;
+                    } else {
+                        window.location.href = downloadUrl;
+                    }
 
                     // Atualizar histórico de download após 1 segundo
                     setTimeout(() => {

@@ -628,6 +628,39 @@
     color: white;
 }
 
+/* Datasheet: abrir o PDF oficial no navegador (mesmas regras de plano do download) */
+.btn-view-pdf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 1rem 1.5rem;
+    margin-bottom: 1rem;
+    border: 2px solid rgba(102, 126, 234, 0.55);
+    border-radius: 12px;
+    background: rgba(102, 126, 234, 0.08);
+    color: #5a67d8;
+    font-weight: 700;
+    font-size: 1.05rem;
+    text-decoration: none;
+    transition: all 0.3s ease;
+}
+
+.btn-view-pdf:hover {
+    transform: translateY(-2px);
+    background: rgba(102, 126, 234, 0.16);
+    color: #4c51bf;
+}
+
+[data-theme="dark"] .btn-view-pdf {
+    color: #c3c8ff;
+    border-color: rgba(163, 172, 255, 0.55);
+    background: rgba(102, 126, 234, 0.16);
+}
+
 .download-notice {
     display: flex;
     align-items: center;

@@ -202,9 +202,12 @@ function redirectToPlans() {
 }
 
 // Verificar limite de downloads antes de baixar
-async function checkDownloadLimit() {
+async function checkDownloadLimit(downloadUrl) {
     try {
-        const response = await fetch('/check-download-limit');
+        // Informar o post permite reabrir no mesmo dia um Datasheet já usado
+        // sem consumir outro download do plano.
+        const postMatch = String(downloadUrl || '').match(/\/download\/(\d+)/);
+        const response = await fetch('/check-download-limit' + (postMatch ? '?post_id=' + postMatch[1] : ''));
         const data = await response.json();
 
         if (!data.can_download) {
@@ -267,7 +270,7 @@ window.setupDownloadButtons = function setupDownloadButtons() {
                 button.dataset.downloading = 'true';
 
                 // VERIFICAR LIMITE PRIMEIRO, antes de qualquer navegação
-                const canDownload = await checkDownloadLimit();
+                const canDownload = await checkDownloadLimit(button.href || button.dataset.href);
 
                 if (!canDownload) {
                     button.dataset.downloading = 'false';

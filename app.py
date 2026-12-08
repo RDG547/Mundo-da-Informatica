@@ -469,6 +469,8 @@ CONTENT_SECURITY_POLICY = {
     ],
     'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+    # Visualizador de PDF (PDF.js): o worker vem do cdnjs embrulhado em blob:.
+    'worker-src': ["'self'", 'blob:'],
     'connect-src': [
         "'self'", 'https://api.stripe.com', 'https://*.googleapis.com',
         'https://*.firebaseio.com', 'wss://*.firebaseio.com',
@@ -5827,6 +5829,7 @@ def inject_global_data():
         post_url=post_url,
         get_image_url=get_image_url,  # Adicionar helper de imagens
         get_public_download_files=get_public_download_files,
+        datasheet_pdf_available=datasheet_pdf_available,
         hex_to_rgb=hex_to_rgb_string,
         whatsapp_link_from_phone=whatsapp_link_from_phone,
         config=config,
@@ -6693,7 +6696,7 @@ def download_post(post_id):
         )
         db.session.add(technical_file)
         db.session.commit()
-    return _deliver_technical_file(technical_file)
+    return _deliver_technical_file(technical_file, _requested_delivery_mode())
 
 
 def _download_denied_response(remaining, limit, period, post_id):
@@ -6750,7 +6753,6 @@ def _record_successful_download(technical_file, period, http_status=None):
 
 
 _TI_PRODUCT_PAGE_RE = re.compile(r'^https?://(?:www\.)?ti\.com/product/([A-Za-z0-9][A-Za-z0-9._-]*)', re.IGNORECASE)
-_OFFICIAL_DATASHEET_URL_CACHE = {}
 
 
 def _is_public_reference_post(post):
@@ -6770,22 +6772,74 @@ def _is_public_reference_post(post):
     return 'datasheet' in names
 
 
-def _official_datasheet_url(reference_url):
-    """Troca a página de produto da TI pelo PDF oficial, quando ele existe."""
-    match = _TI_PRODUCT_PAGE_RE.match(reference_url or '')
-    if not match:
-        return reference_url
-    pdf_url = f'https://www.ti.com/lit/ds/symlink/{match.group(1).lower()}.pdf'
-    cached = _OFFICIAL_DATASHEET_URL_CACHE.get(pdf_url)
-    if cached is None:
-        storage = HttpStorageProvider(connect_timeout=3, read_timeout=5)
-        try:
-            cached, _reason, _status = storage.health(pdf_url)
-        except Exception:
-            cached = False
-        if cached:
-            _OFFICIAL_DATASHEET_URL_CACHE[pdf_url] = True
-    return pdf_url if cached else reference_url
+# Abrir e baixar o mesmo Datasheet no mesmo dia conta como um uso do plano.
+PUBLIC_REFERENCE_REPEAT_SECONDS = 24 * 60 * 60
+
+
+def _official_pdf_candidate(reference_url):
+    """PDF oficial conhecido para o link do Datasheet, sem acessar a rede.
+
+    - link que já é um PDF (ex.: aosmd.com/res/datasheets/AO3400.pdf);
+    - página de produto da Texas Instruments -> ti.com/lit/ds/symlink/<peça>.pdf.
+    Páginas de referência (alldatasheet, Infineon, Nexperia...) não têm PDF
+    previsível e continuam abrindo a página oficial.
+    """
+    url = str(reference_url or '').strip()
+    if not url.startswith(('http://', 'https://')):
+        return None
+    match = _TI_PRODUCT_PAGE_RE.match(url)
+    if match:
+        return f'https://www.ti.com/lit/ds/symlink/{match.group(1).lower()}.pdf'
+    if url_parse(url).path.lower().endswith('.pdf'):
+        return url
+    return None
+
+
+def datasheet_pdf_available(post):
+    """Mostra o botão "Abrir no navegador" só quando há PDF oficial conhecido."""
+    if not _is_public_reference_post(post) or not getattr(post, 'download_link', None):
+        return False
+    return bool(_official_pdf_candidate(normalize_download_url(post.download_link)))
+
+
+def _stream_official_pdf(technical_file, pdf_url, disposition):
+    """Repassa o PDF oficial sem armazená-lo (inline para ver, attachment para baixar)."""
+    storage = HttpStorageProvider(
+        connect_timeout=float(os.environ.get('STORAGE_CONNECT_TIMEOUT', '5')),
+        read_timeout=float(os.environ.get('STORAGE_READ_TIMEOUT', '45')),
+    )
+    upstream = storage.open(pdf_url, request.headers.get('Range'))
+    content_type = (upstream.headers.get('Content-Type') or '').lower()
+    if 'pdf' not in content_type and 'octet-stream' not in content_type:
+        upstream.close()
+        raise StorageError('A fonte oficial não respondeu com um PDF.')
+    headers = dict(upstream.headers)
+    headers.pop('Content-Disposition', None)
+    filename = sanitize_download_name(f'{technical_file.post.title}.pdf', fallback='datasheet.pdf')
+    ascii_filename = filename.encode('ascii', 'ignore').decode('ascii') or 'datasheet.pdf'
+    headers['Content-Type'] = 'application/pdf'
+    headers['Content-Disposition'] = (
+        f'{disposition}; filename="{ascii_filename}"; filename*=UTF-8\'\'{quote(filename, safe="")}'
+    )
+    headers['X-Content-Type-Options'] = 'nosniff'
+    headers['Cache-Control'] = 'private, no-store'
+    response = Response(upstream.iterator, status=upstream.status_code, headers=headers, direct_passthrough=True)
+    response.call_on_close(upstream.close)
+    return response
+
+
+def _count_public_reference_use(technical_file):
+    """Aplica o limite do plano; repetir o mesmo arquivo em 24 h não conta de novo.
+
+    Retorna None quando o acesso está liberado ou a resposta de limite atingido.
+    """
+    if _recent_download_of(technical_file, seconds=PUBLIC_REFERENCE_REPEAT_SECONDS):
+        return None
+    can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
+    if not can_download:
+        return _download_denied_response(remaining, limit, period, technical_file.post_id)
+    _record_successful_download(technical_file, period)
+    return None
 
 
 def _recent_download_of(technical_file, seconds=60):
@@ -6798,23 +6852,45 @@ def _recent_download_of(technical_file, seconds=60):
     ).first() is not None
 
 
-def _deliver_public_reference(technical_file):
+def _deliver_public_reference(technical_file, mode='download'):
+    """Datasheets: abre no navegador ou baixa o PDF oficial, sem guardar cópia.
+
+    Sem PDF oficial conhecido, leva à página oficial/de referência do post.
+    Ver e baixar seguem o limite do plano (mesmo arquivo em 24 h conta uma vez).
+    """
     reference_url = technical_file.provider_direct_url or technical_file.provider_url
     if not reference_url:
         abort(404)
-    if not _recent_download_of(technical_file):
-        can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
-        if not can_download:
-            return _download_denied_response(remaining, limit, period, technical_file.post_id)
-        _record_successful_download(technical_file, period)
-    return redirect(_official_datasheet_url(reference_url))
+    pdf_url = _official_pdf_candidate(reference_url)
+    denied = _count_public_reference_use(technical_file)
+    if denied is not None:
+        return denied
+    if mode == 'view' and pdf_url:
+        post = technical_file.post
+        g.seo_robots_override = 'noindex,nofollow,noarchive'
+        return render_template(
+            'datasheet_viewer.html',
+            viewer_post=post,
+            title=f'PDF de {post.title}',
+            pdf_url=url_for('view_technical_file_pdf', file_id=technical_file.id),
+            download_url=url_for('download_post', post_id=post.id),
+            source_url=pdf_url,
+            source_host=url_parse(pdf_url).netloc.replace('www.', ''),
+            post_link=_post_public_path(post),
+        )
+    if pdf_url:
+        try:
+            return _stream_official_pdf(technical_file, pdf_url, 'attachment')
+        except StorageError as exc:
+            app.logger.warning('PDF oficial indisponível para download (%s): %s', technical_file.id, exc)
+    return redirect(reference_url)
 
 
-def _deliver_technical_file(technical_file):
+def _deliver_technical_file(technical_file, mode='download'):
     if not technical_file or not technical_file.is_active or not technical_file.post or not technical_file.post.is_active:
         abort(404)
     if technical_file.storage_provider != 'local' and _is_public_reference_post(technical_file.post):
-        return _deliver_public_reference(technical_file)
+        return _deliver_public_reference(technical_file, mode)
     can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
     if not can_download:
         return _download_denied_response(remaining, limit, period, technical_file.post_id)
@@ -6890,7 +6966,34 @@ def _deliver_technical_file(technical_file):
 @app.route('/download/file/<int:file_id>')
 @login_required
 def download_technical_file(file_id):
-    return _deliver_technical_file(TechnicalFile.query.get_or_404(file_id))
+    return _deliver_technical_file(TechnicalFile.query.get_or_404(file_id), _requested_delivery_mode())
+
+
+def _requested_delivery_mode():
+    return 'view' if request.args.get('modo') == 'visualizar' else 'download'
+
+
+@app.route('/download/file/<int:file_id>/pdf')
+@login_required
+def view_technical_file_pdf(file_id):
+    """PDF do visualizador: mesma origem, exibido no navegador (inline)."""
+    technical_file = TechnicalFile.query.get_or_404(file_id)
+    post = technical_file.post
+    if not technical_file.is_active or not post or not post.is_active or not _is_public_reference_post(post):
+        abort(404)
+    pdf_url = _official_pdf_candidate(technical_file.provider_direct_url or technical_file.provider_url)
+    if not pdf_url:
+        abort(404)
+    denied = _count_public_reference_use(technical_file)
+    if denied is not None:
+        if isinstance(denied, tuple):
+            return denied
+        return jsonify({'success': False, 'message': 'Você atingiu o limite do seu plano.', 'plans_url': url_for('plans')}), 403
+    try:
+        return _stream_official_pdf(technical_file, pdf_url, 'inline')
+    except StorageError as exc:
+        app.logger.warning('PDF oficial indisponível para visualização (%s): %s', technical_file.id, exc)
+        return jsonify({'success': False, 'message': 'A fonte oficial não respondeu agora.', 'source_url': pdf_url}), 502
 
 
 # ====================
@@ -16195,9 +16298,24 @@ def clear_all_favorites():
 def check_download_limit_route():
     """Verifica se o usuário pode fazer download"""
     can_download, remaining, limit, reset_time, period = check_user_download_limit(current_user)
+    repeat_access = False
+    post_id = request.args.get('post_id', type=int)
+    if not can_download and post_id and period != 'blocked':
+        post = db.session.get(Post, post_id)
+        if post and _is_public_reference_post(post):
+            since = datetime.utcnow() - timedelta(seconds=PUBLIC_REFERENCE_REPEAT_SECONDS)
+            repeat_access = db.session.query(Download.id).join(
+                TechnicalFile, Download.technical_file_id == TechnicalFile.id
+            ).filter(
+                Download.user_id == current_user.id,
+                TechnicalFile.post_id == post.id,
+                Download.timestamp >= since,
+            ).first() is not None
+            can_download = repeat_access
 
     return jsonify({
         'can_download': can_download,
+        'repeat_access': repeat_access,
         'remaining': int(remaining) if remaining != float('inf') else 'unlimited',
         'limit': int(limit) if limit != float('inf') else 'unlimited',
         'reset_time': reset_time.isoformat() if reset_time else None,

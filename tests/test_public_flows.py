@@ -641,3 +641,25 @@ def test_menu_hides_subcategories_without_active_posts(client):
     assert "/subcategoria/bios-desktop" in body  # post antigo ligado só pelo slug
     assert "/subcategoria/bios-servidor" not in body
     assert "/subcategoria/bios-antigas" not in body  # só tem post inativo
+
+
+def test_indexnow_script_visits_do_not_count_as_views(client):
+    with app.app_context():
+        category = Category(name="BIOS", slug="bios", is_active=True, is_visible=True)
+        db.session.add(category)
+        db.session.flush()
+        post = Post(title="Acer Aspire E1-510", slug="acer-aspire-e1-510", content="Conteúdo técnico.",
+                    download_link="https://example.test/bios.bin", category_rel=category,
+                    category_str=category.name, is_active=True, views=0)
+        db.session.add(post)
+        db.session.commit()
+        post_id = post.id
+        with app.test_request_context():
+            path = app_module._post_public_path(post)
+
+    assert client.get(path, headers={"User-Agent": "SiteOwner-IndexNow/1.0"}).status_code == 200
+    with app.app_context():
+        assert db.session.get(Post, post_id).views == 0
+    assert client.get(path, headers={"User-Agent": "Mozilla/5.0"}).status_code == 200
+    with app.app_context():
+        assert db.session.get(Post, post_id).views == 1

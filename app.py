@@ -1,4 +1,4 @@
-from flask import Flask, Response, abort, render_template, redirect, url_for, request, jsonify, flash, send_file, session as flask_session, g
+from flask import Flask, Response, abort, render_template, redirect, url_for, request, jsonify, flash, send_file, session as flask_session, g, has_request_context
 from flask.typing import ResponseReturnValue
 from flask_sqlalchemy import SQLAlchemy
 from flask_assets import Environment
@@ -2780,6 +2780,10 @@ def log_visitor():
 
 def increment_post_views(post_id):
     """Incrementa as visualizações de um post"""
+    # O envio automático ao IndexNow (scripts/indexnow.py) abre todas as páginas
+    # públicas várias vezes por dia; essas visitas não são de leitores.
+    if has_request_context() and 'SiteOwner-IndexNow' in (request.headers.get('User-Agent') or ''):
+        return
     try:
         post = Post.query.get(post_id)
         if post:

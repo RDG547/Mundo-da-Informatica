@@ -143,6 +143,7 @@
                     openLink.dataset.pdfSourceHost = post.datasheet_pdf.source_host || '';
                     openLink.title = 'Abrir o PDF numa janela do site';
                     openLink.innerHTML = '<i class="fas fa-book-open"></i> Abrir';
+                    buttons.classList.add('has-pdf-actions');
                     buttons.appendChild(openLink);
                 }
             }

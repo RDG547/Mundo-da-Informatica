@@ -707,9 +707,6 @@ if (typeof window.DynamicLoader !== 'undefined') {
             if (window.favoriteManager) {
                 console.log('[DYNAMIC-LOADING] ⭐ Reinicializando favoriteManager');
                 // Garante que o modal existe após carregamento dinâmico
-                window.favoriteManager.createConfirmModal();
-                // Força reinicialização sem duplicar listeners
-                window.favoriteManager._isInitialized = false;
                 window.favoriteManager.init();
             }
 
@@ -806,7 +803,6 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     plansCSS.media = 'all';
                 }
                 // Reset flag para permitir reinicialização
-                window.plansPageInitialized = false;
                 if (typeof window.initializePlansPage === 'function') {
                     window.initializePlansPage();
                 }

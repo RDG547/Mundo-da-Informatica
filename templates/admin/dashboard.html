@@ -288,7 +288,7 @@
                                 <i class="{{ 'fas' if post.featured else 'far' }} fa-star"></i>
                             </button>
                         </form>
-                        <form action="/admin/posts/{{ post.id }}/delete" method="post" onsubmit="return confirm('Tem certeza que deseja excluir este post?')">
+                        <form action="/admin/posts/{{ post.id }}/delete" method="post" data-mdi-confirm-message="Tem certeza que deseja excluir este post?" data-mdi-confirm-title="Excluir post?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn-action btn-delete" title="Excluir">
                                 <i class="fas fa-trash"></i>

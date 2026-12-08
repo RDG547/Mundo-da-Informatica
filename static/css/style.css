@@ -156,7 +156,7 @@ section {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.75rem 1.5rem;
+    padding: var(--mdi-button-padding, .75rem 1.5rem);
     background-color: var(--primary-accessible);
     color: white;
     font-weight: 600;
@@ -168,7 +168,7 @@ section {
     box-shadow: var(--shadow-sm);
     position: relative;
     overflow: hidden;
-    gap: 0.5rem;
+    gap: var(--mdi-space-sm, 8px);
     z-index: 1;
 }
 
@@ -2088,7 +2088,7 @@ footer::before {
 }
 
 .form-group {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--mdi-field-gap, 1.5rem);
 }
 
 .form-group label {
@@ -2103,7 +2103,7 @@ footer::before {
     width: 100%;
     padding: 1rem;
     border: 1px solid rgba(0, 0, 0, 0.1);
-    border-radius: var(--radius-md);
+    border-radius: var(--mdi-control-radius-base,var(--radius-md));
     font-family: inherit;
     font-size: 1rem;
     transition: var(--transition-normal);

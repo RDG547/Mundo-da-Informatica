@@ -430,3 +430,96 @@ def test_admin_comment_confirmation_layout_after_navigation(browser_page, client
             assert dialog.bounding_box()['width'] <= width
             dialog.locator('.comment-action-footer [data-comment-action-cancel]').click()
             expect(dialog).not_to_be_visible()
+
+
+@pytest.mark.parametrize('width', [320, 1440])
+def test_shared_card_rendering_after_pagination(browser_page, client, catalog, width):
+    with app.app_context():
+        category = Category.query.filter_by(name='BIOS').one()
+        for i in range(12):
+            db.session.add(Post(title=f'BIOS Design System {i:02}', content='Arquivo técnico de teste.', board_code=f'DS-{i:02}', download_link='https://example.test/bios.bin', category_rel=category, category_str='BIOS', slug=f'bios-design-system-{i}', is_active=True))
+        db.session.commit()
+    payload = client.get('/api/recent-posts?page=2').get_json()
+    assert payload['success'] and payload['posts']
+    assert all('card_descriptions' in post and 'board_code' in post for post in payload['posts'])
+    page = browser_page
+    page.set_viewport_size({'width':width,'height':844})
+    ready(page, '/')
+    expect(page.locator('#recent-posts-grid .post-card-actions').first).to_be_visible()
+    page.locator('#home-pagination-top .home-page-next').click()
+    expect(page.locator('#recent-posts-container')).to_have_attribute('data-current-page','2')
+    expect(page.locator('#recent-posts-grid .post-card-actions').first).to_be_visible()
+    no_overflow(page, 'home pagination')
+    ready(page, '/posts')
+    expect(page.locator('#all-posts-grid .post-card-actions').first).to_be_visible()
+    initial = page.locator('#all-posts-grid .post-card').count()
+    page.locator('#load-more-btn').click()
+    page.wait_for_function("(initial) => document.querySelectorAll('#all-posts-grid .post-card').length > initial", arg=initial)
+    assert page.locator('#all-posts-grid .post-card:not(:has(.post-card-actions))').count() == 0
+    no_overflow(page, 'catalogue pagination')
+    ready(page, '/categoria/bios')
+    expect(page.locator('#category-posts-grid .post-card-actions').first).to_be_visible()
+    no_overflow(page, 'category shared cards')
+    ready(page, '/pesquisa?q=Design%20System')
+    expect(page.locator('.search-results-section .post-card-actions').first).to_be_visible()
+    no_overflow(page, 'search shared cards')
+
+
+def test_shared_dialog_and_favorite_lifecycle(browser_page, catalog):
+    page = browser_page
+    ready(page, '/')
+    page.evaluate("() => { window.__initialFavoriteManager = window.favoriteManager; window.__initialFavoriteModal = document.getElementById('favorite-confirm-modal'); }")
+    page.evaluate("() => window.dynamicLoader.loadPage('/planos')")
+    page.wait_for_function("() => !window.dynamicLoader.isLoading")
+    expect(page.locator('.plans-section')).to_have_attribute('data-mdi-plans-initialized','true')
+    page.evaluate("() => window.dynamicLoader.loadPage('/pesquisa?q=bios')")
+    page.wait_for_function("() => !window.dynamicLoader.isLoading")
+    assert page.evaluate("window.favoriteManager === window.__initialFavoriteManager && document.getElementById('favorite-confirm-modal') === window.__initialFavoriteModal")
+    page.locator('#floating-search-btn').click()
+    expect(page.locator('#floating-search-dialog')).to_have_class(re.compile('mdi-dialog'))
+    expect(page.locator('#floating-search-dialog')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#floating-search-dialog')).not_to_be_visible()
+
+
+def test_global_admin_confirmation_cancels_destructive_form(browser_page, client, catalog):
+    with app.app_context():
+        admin = User(username='confirm_admin', email='confirm-admin@example.test', password_hash='unused', role='admin', plan='free', is_active=True)
+        db.session.add(admin)
+        db.session.commit()
+        uid = admin.id
+    with client.session_transaction(base_url=ORIGIN) as session:
+        session['_user_id'] = str(uid)
+        session['_fresh'] = True
+    page = browser_page
+    ready(page, '/admin/posts')
+    page.evaluate("""() => {
+        window.__confirmRequests = 0;
+        const form = document.createElement('form');
+        form.dataset.mdiConfirmMessage = 'Excluir registro de teste?';
+        form.dataset.mdiConfirmTitle = 'Excluir registro?';
+        form.id = 'mdi-test-form';
+        form.innerHTML = '<button type="submit">Excluir registro</button>';
+        form.addEventListener('submit', event => {
+            // Capture the second, explicitly confirmed submission without sending a request.
+            if (form.dataset.testApproved === 'true') {
+                event.preventDefault();
+                window.__confirmRequests++;
+            }
+        });
+        document.body.appendChild(form);
+        form.requestSubmit();
+    }""")
+    dialog = page.locator('#adminConfirmModal')
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('[data-mdi-confirm-title]')).to_have_text('Excluir registro?')
+    page.keyboard.press('Escape')
+    expect(dialog).not_to_be_visible()
+    assert page.evaluate("window.__confirmRequests") == 0
+    page.evaluate("() => document.getElementById('mdi-test-form').requestSubmit()")
+    expect(dialog).to_be_visible()
+    # Remove the synthetic form before accepting, to exercise the detached-form guard.
+    page.evaluate("() => document.getElementById('mdi-test-form').remove()")
+    dialog.locator('[data-mdi-confirm-accept]').click()
+    expect(dialog).not_to_be_visible()
+    assert page.evaluate("window.__confirmRequests") == 0

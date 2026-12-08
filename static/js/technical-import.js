@@ -119,9 +119,7 @@
     page.querySelectorAll('[data-datasheet-item-id]').forEach(item => {
         item.querySelectorAll('[data-datasheet-action]').forEach(button => button.addEventListener('click', async () => {
             const action = button.dataset.datasheetAction;
-            if (['publish', 'ignore'].includes(action) && !window.confirm(
-                action === 'publish' ? 'Aprovar este preview e criar o post?' : 'Ignorar este item?'
-            )) return;
+            if (['publish', 'ignore'].includes(action) && !(await window.showAdminConfirm({title:'Confirmar ação',message:action === 'publish' ? 'Aprovar este preview e criar o post?' : 'Ignorar este item?',intent:'warning',confirmLabel:'Confirmar'}))) return;
             const itemId = item.dataset.datasheetItemId;
             const url = action === 'process'
                 ? `/api/admin/datasheets/queue/${itemId}/process`
@@ -209,8 +207,8 @@
             } catch (error) { notify(error.message, 'error'); button.disabled = false; }
         });
         row.querySelector('[data-reject-contribution]')?.addEventListener('click', async event => {
-            if (!window.confirm('Rejeitar esta contribuição?')) return;
             const button = event.currentTarget;
+            if (!(await window.showAdminConfirm({title:'Confirmar ação',message:'Rejeitar esta contribuição?',intent:'warning',confirmLabel:'Rejeitar'}))) return;
             button.disabled = true;
             try {
                 const payload = await api(`/api/admin/technical-import/contributions/${contributionId}/reject`, { method: 'POST' });
@@ -245,7 +243,7 @@
             catch (error) { notify(error.message, 'error'); button.disabled = false; }
         });
         card.querySelector('[data-reject-item]')?.addEventListener('click', async () => {
-            if (!window.confirm('Rejeitar este item? O registro continuará no histórico de auditoria.')) return;
+            if (!(await window.showAdminConfirm({title:'Confirmar ação',message:'Rejeitar este item? O registro continuará no histórico de auditoria.',intent:'warning',confirmLabel:'Rejeitar'}))) return;
             try { await api(`/api/admin/technical-import/items/${itemId}/reject`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ reason: 'Rejeitado no painel.' }) }); notify('Item rejeitado.'); card.remove(); }
             catch (error) { notify(error.message, 'error'); }
         });

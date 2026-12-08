@@ -663,3 +663,32 @@ def test_indexnow_script_visits_do_not_count_as_views(client):
     assert client.get(path, headers={"User-Agent": "Mozilla/5.0"}).status_code == 200
     with app.app_context():
         assert db.session.get(Post, post_id).views == 1
+
+
+def test_card_text_keeps_spaces_between_html_blocks(client):
+    from app import Category, Post, app, db, html_to_card_text
+
+    assert html_to_card_text('<div>🧩 Informações</div><div>RT8206 — Controlador</div>') == '🧩 Informações RT8206 — Controlador'
+    assert html_to_card_text('Linha 1<br>Linha 2<p>Fim</p><strong>RT</strong>8206 &amp; co') == 'Linha 1 Linha 2 Fim RT8206 & co'
+    with app.app_context():
+        category = Category(name='Datasheet', slug='datasheet', is_active=True, is_visible=True)
+        db.session.add(category)
+        db.session.flush()
+        db.session.add(Post(
+            title='RT8206 Datasheet - Richtek',
+            content='<div>🧩 Informações</div><div>RT8206 — Controlador duplo</div>',
+            download_link='https://www.alldatasheet.com/view/RT8206.html',
+            category_rel=category,
+            category_str='Datasheet',
+            slug='rt8206-datasheet-richtek',
+            is_active=True,
+        ))
+        db.session.commit()
+
+    for path in ('/', '/categoria/datasheet', '/posts'):
+        body = client.get(path).get_data(as_text=True)
+        assert 'Informações RT8206' in body, path
+        assert 'InformaçõesRT8206' not in body, path
+    payload = client.get('/api/category-posts/Datasheet?page=1').get_json()
+    assert payload['posts']
+    assert payload['posts'][0]['card_descriptions']['home'].startswith('🧩 Informações RT8206')

@@ -211,7 +211,7 @@
                     message: `Excluir "${node?.name || 'esta subcategoria'}" e os níveis abaixo? Os posts serão movidos para o nível anterior.`,
                     confirmLabel: 'Excluir', intent: 'danger', icon: 'fa-trash',
                 })
-                : window.confirm('Excluir esta subcategoria?');
+                : false;
             if (!confirmed) return;
             try {
                 const data = await request(`/admin/subcategories/${deleteButton.dataset.subcategoryDelete}`, 'DELETE');

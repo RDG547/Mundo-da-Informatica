@@ -2008,7 +2008,7 @@
         document.getElementById('filterCampaignStatus')?.addEventListener('change', filterCampaigns);
 
         // Bulk actions for subscribers
-        document.getElementById('applySubscriberBulkAction')?.addEventListener('click', function() {
+        document.getElementById('applySubscriberBulkAction')?.addEventListener('click', async function() {
             const action = document.getElementById('bulkSubscriberAction').value;
             const selectedSubscribers = Array.from(document.querySelectorAll('.subscriber-checkbox:checked'));
 
@@ -2017,13 +2017,13 @@
                 return;
             }
 
-            if (confirm(`Aplicar "${action}" para ${selectedSubscribers.length} assinantes?`)) {
+            if (await window.showAdminConfirm({title:'Confirmar ação',message:`Aplicar "${action}" para ${selectedSubscribers.length} assinantes?`,intent:'warning',confirmLabel:'Confirmar'})) {
                 showNotification(`Ação "${action}" aplicada com sucesso!`, 'success');
             }
         });
 
         // Bulk actions for campaigns
-        document.getElementById('applyCampaignBulkAction')?.addEventListener('click', function() {
+        document.getElementById('applyCampaignBulkAction')?.addEventListener('click', async function() {
             const action = document.getElementById('bulkCampaignAction').value;
             const selectedCampaigns = Array.from(document.querySelectorAll('.campaign-checkbox:checked'));
 
@@ -2032,7 +2032,7 @@
                 return;
             }
 
-            if (confirm(`Aplicar "${action}" para ${selectedCampaigns.length} campanhas?`)) {
+            if (await window.showAdminConfirm({title:'Confirmar ação',message:`Aplicar "${action}" para ${selectedCampaigns.length} campanhas?`,intent:'warning',confirmLabel:'Confirmar'})) {
                 showNotification(`Ação "${action}" aplicada com sucesso!`, 'success');
             }
         });

@@ -346,15 +346,17 @@ window.FavoriteManager = class FavoriteManager {
     init() {
         // Evita inicialização duplicada
         const now = Date.now();
-        if (this.isInitialized && this._lastInit && (now - this._lastInit) < 1000) {
+        const root = document.querySelector('main.main-content-container')?.firstElementChild;
+        if (this.isInitialized && this._lastInit && this._lastRoot === root && (now - this._lastInit) < 1000) {
             return;
         }
 
         this.isInitialized = true;
         this._lastInit = now;
+        this._lastRoot = root;
 
-        // Garante que o modal existe
-        this.createConfirmModal();
+        // Keep the shared modal and its pending confirmation intact.
+        if (!document.getElementById('favorite-confirm-modal')) this.createConfirmModal();
 
         // NÃO faz syncButtons() no init para evitar rate limit
         // Os botões já vem com o estado correto do servidor (HTML renderizado)
@@ -444,7 +446,7 @@ window.FavoriteManager = class FavoriteManager {
 } // Fim da verificação de carregamento
 
 // Instância global
-if (typeof window.FavoriteManager !== 'undefined') {
+if (typeof window.FavoriteManager !== 'undefined' && !window.favoriteManager) {
     const favoriteManager = new window.FavoriteManager();
     window.favoriteManager = favoriteManager;
 

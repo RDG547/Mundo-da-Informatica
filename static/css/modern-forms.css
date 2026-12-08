@@ -117,10 +117,10 @@
 .form-label {
     font-weight: 600;
     color: #2c3e50;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--mdi-space-sm, 8px);
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--mdi-space-sm, 8px);
 }
 
 /* Efeito de clique para botões em formulários */

@@ -624,7 +624,7 @@
             event.stopImmediatePropagation();
 
             const postId = duplicateBtn.getAttribute('data-post-id');
-            if (!postId || !window.confirm('Deseja duplicar este post?')) return;
+            if (!postId || !(await window.showAdminConfirm({title:'Confirmar ação',message:'Deseja duplicar este post?',intent:'primary',confirmLabel:'Duplicar'}))) return;
 
             try {
                 const result = await ajaxPost(`/admin/posts/${postId}/duplicate`);

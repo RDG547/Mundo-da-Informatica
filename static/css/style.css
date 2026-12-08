@@ -1509,6 +1509,18 @@ section {
     text-align: center;
     max-height: 120px;
     overflow-y: auto;
+    /* Links longos (ex.: páginas de referência de datasheet) quebram linha
+       em vez de criar rolagem lateral dentro do card. */
+    overflow-x: hidden;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* <button> não herda a fonte da página: iguala ao botão <a> dos cards. */
+.post-card .post-content button.btn {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
 }
 
 .post-description-text::-webkit-scrollbar {

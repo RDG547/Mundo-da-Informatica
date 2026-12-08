@@ -269,6 +269,25 @@
     color: var(--text-color);
     line-height: 1.8;
     font-size: 1.05rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.card-content pre,
+.card-content code {
+    white-space: pre-wrap;
+}
+
+.card-content img,
+.card-content video,
+.card-content iframe,
+.card-content table {
+    max-width: 100%;
+}
+
+.card-content table {
+    table-layout: fixed;
 }
 
 .card-content p {

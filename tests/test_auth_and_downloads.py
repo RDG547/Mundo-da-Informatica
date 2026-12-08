@@ -538,3 +538,116 @@ def test_csp_allows_firebase_google_popup_login(client):
         assert app_module._firebase_auth_frame_origin() == 'https://*.firebaseapp.com'
     finally:
         app_module.app.config['FIREBASE_AUTH_DOMAIN'] = original
+
+
+def _create_datasheet_post(slug, download_link):
+    with app.app_context():
+        category = Category.query.filter_by(slug="datasheet").first()
+        if category is None:
+            category = Category(name="Datasheet", slug="datasheet", is_active=True, is_visible=True)
+            db.session.add(category)
+            db.session.flush()
+        post = Post(
+            title=f"{slug.upper()} Datasheet",
+            content="Página oficial do fabricante.",
+            download_link=download_link,
+            category_rel=category,
+            category_str="Datasheet",
+            slug=slug,
+            is_active=True,
+        )
+        db.session.add(post)
+        db.session.commit()
+        return post.id
+
+
+class _FakeStorage:
+    health_results = {}
+    opened = []
+
+    def __init__(self, **_kwargs):
+        pass
+
+    def health(self, url):
+        ok = self.health_results.get(url, False)
+        return ok, "online" if ok else "falhou", 206 if ok else 403
+
+    def open(self, url, _range_header=None):
+        _FakeStorage.opened.append(url)
+        raise app_module.StorageError("Storage respondeu com HTTP 403.", status_code=403)
+
+
+def test_datasheet_downloads_go_to_official_source_without_proxy(client, monkeypatch):
+    monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "proxy")
+    monkeypatch.setattr(app_module, "HttpStorageProvider", _FakeStorage)
+    monkeypatch.setattr(app_module, "_OFFICIAL_DATASHEET_URL_CACHE", {})
+    _FakeStorage.opened = []
+    _FakeStorage.health_results = {"https://www.ti.com/lit/ds/symlink/opa228.pdf": True}
+
+    ti_post = _create_datasheet_post("opa228-datasheet", "https://www.ti.com/product/OPA228")
+    ti_missing_pdf = _create_datasheet_post("xyz123-datasheet", "https://www.ti.com/product/XYZ123")
+    reference_post = _create_datasheet_post(
+        "rt8206-datasheet",
+        "https://www.alldatasheet.com/datasheet-pdf/view/475856/RICHTEK/RT8206A.html",
+    )
+    vip_id = create_user("vip_datasheet", plan="vip")
+    login_session(client, vip_id)
+
+    ti = client.get(f"/download/{ti_post}")
+    missing = client.get(f"/download/{ti_missing_pdf}")
+    reference = client.get(f"/download/{reference_post}")
+
+    assert ti.status_code == 302
+    assert ti.headers["Location"] == "https://www.ti.com/lit/ds/symlink/opa228.pdf"
+    assert missing.status_code == 302
+    assert missing.headers["Location"] == "https://www.ti.com/product/XYZ123"
+    assert reference.status_code == 302
+    assert reference.headers["Location"].startswith("https://www.alldatasheet.com/")
+    assert _FakeStorage.opened == []
+    with app.app_context():
+        assert app_module.Download.query.filter_by(user_id=vip_id).count() == 3
+
+
+def test_repeated_datasheet_click_counts_once_and_is_not_blocked(client, monkeypatch):
+    monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "proxy")
+    monkeypatch.setattr(app_module, "HttpStorageProvider", _FakeStorage)
+    _FakeStorage.health_results = {}
+    post_id = _create_datasheet_post(
+        "bss123-datasheet", "https://www.alldatasheet.com/datasheet-pdf/view/1/NEXPERIA/BSS123.html"
+    )
+    free_id = create_user("free_datasheet", plan="free")
+    login_session(client, free_id)
+
+    first = client.get(f"/download/{post_id}")
+    repeated = client.get(f"/download/{post_id}")
+
+    assert first.status_code == 302
+    assert repeated.status_code == 302
+    assert repeated.headers["Location"] == first.headers["Location"]
+    with app.app_context():
+        assert app_module.Download.query.filter_by(user_id=free_id).count() == 1
+
+
+def test_non_datasheet_downloads_still_use_private_proxy(client, monkeypatch):
+    monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "proxy")
+    monkeypatch.setattr(app_module, "HttpStorageProvider", _FakeStorage)
+    _FakeStorage.opened = []
+    post_id = create_multi_file_post()
+    vip_id = create_user("vip_bios_proxy", plan="vip")
+    login_session(client, vip_id)
+
+    response = client.get(f"/download/{post_id}?file=0")
+
+    assert _FakeStorage.opened == ["https://files.example.test/bios.bin"]
+    assert response.status_code == 302
+    assert "files.example.test" not in response.headers["Location"]
+
+
+def test_category_and_all_posts_use_home_post_card(client):
+    _create_datasheet_post("card-datasheet", "https://www.ti.com/product/OPA228")
+    home = client.get("/").get_data(as_text=True)
+    category = client.get("/categoria/datasheet").get_data(as_text=True)
+    all_posts = client.get("/posts").get_data(as_text=True)
+
+    for body in (home, category, all_posts):
+        assert 'alt="Miniatura de CARD-DATASHEET Datasheet"' in body

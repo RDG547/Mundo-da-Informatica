@@ -6726,9 +6726,72 @@ def _record_successful_download(technical_file, period, http_status=None):
         pass
 
 
+_TI_PRODUCT_PAGE_RE = re.compile(r'^https?://(?:www\.)?ti\.com/product/([A-Za-z0-9][A-Za-z0-9._-]*)', re.IGNORECASE)
+_OFFICIAL_DATASHEET_URL_CACHE = {}
+
+
+def _is_public_reference_post(post):
+    """Posts de Datasheet apontam para páginas/PDFs públicos do fabricante.
+
+    Esses links não são re-hospedados nem passam pelo proxy: o navegador do
+    usuário é enviado para a fonte oficial.
+    """
+    if not post:
+        return False
+    category = getattr(post, 'category_rel', None)
+    names = {
+        str(getattr(category, 'slug', '') or '').strip().lower(),
+        str(getattr(category, 'name', '') or '').strip().lower(),
+        str(getattr(post, 'category_str', '') or '').strip().lower(),
+    }
+    return 'datasheet' in names
+
+
+def _official_datasheet_url(reference_url):
+    """Troca a página de produto da TI pelo PDF oficial, quando ele existe."""
+    match = _TI_PRODUCT_PAGE_RE.match(reference_url or '')
+    if not match:
+        return reference_url
+    pdf_url = f'https://www.ti.com/lit/ds/symlink/{match.group(1).lower()}.pdf'
+    cached = _OFFICIAL_DATASHEET_URL_CACHE.get(pdf_url)
+    if cached is None:
+        storage = HttpStorageProvider(connect_timeout=3, read_timeout=5)
+        try:
+            cached, _reason, _status = storage.health(pdf_url)
+        except Exception:
+            cached = False
+        if cached:
+            _OFFICIAL_DATASHEET_URL_CACHE[pdf_url] = True
+    return pdf_url if cached else reference_url
+
+
+def _recent_download_of(technical_file, seconds=60):
+    """Evita contar duas vezes o mesmo clique (duplo clique, recarga da página)."""
+    since = datetime.utcnow() - timedelta(seconds=seconds)
+    return Download.query.filter(
+        Download.user_id == current_user.id,
+        Download.technical_file_id == technical_file.id,
+        Download.timestamp >= since,
+    ).first() is not None
+
+
+def _deliver_public_reference(technical_file):
+    reference_url = technical_file.provider_direct_url or technical_file.provider_url
+    if not reference_url:
+        abort(404)
+    if not _recent_download_of(technical_file):
+        can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
+        if not can_download:
+            return _download_denied_response(remaining, limit, period, technical_file.post_id)
+        _record_successful_download(technical_file, period)
+    return redirect(_official_datasheet_url(reference_url))
+
+
 def _deliver_technical_file(technical_file):
     if not technical_file or not technical_file.is_active or not technical_file.post or not technical_file.post.is_active:
         abort(404)
+    if technical_file.storage_provider != 'local' and _is_public_reference_post(technical_file.post):
+        return _deliver_public_reference(technical_file)
     can_download, remaining, limit, _reset_time, period = check_user_download_limit(current_user)
     if not can_download:
         return _download_denied_response(remaining, limit, period, technical_file.post_id)

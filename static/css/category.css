@@ -514,12 +514,12 @@
     color: white;
 }
 
-.post-content {
+.modern-post-card .post-content {
     padding: 1.5rem;
     overflow: visible;
 }
 
-.post-meta {
+.modern-post-card .post-meta {
     display: flex !important;
     justify-content: space-between;
     align-items: center;

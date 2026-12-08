@@ -58,9 +58,16 @@
                 <i class="fas fa-download"></i> Download
             </button>
             {% else %}
+            {% set card_ds_access = datasheet_access_info(post) %}
+            {% if card_ds_access and card_ds_access.kind == 'page' %}
+            <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn btn-download download-btn" data-action="download" target="_blank" rel="noopener" title="Abre a página oficial do datasheet em outra aba">
+                <i class="fas fa-external-link-alt"></i> Abrir
+            </a>
+            {% else %}
             <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn btn-download download-btn" data-action="download">
                 <i class="fas fa-download"></i> Download
             </a>
+            {% endif %}
             {% endif %}
             {% endif %}
             <a href="{{ post_url(post) }}" class="btn post-card-details"><i class="fas fa-eye"></i> Ver Detalhes</a>

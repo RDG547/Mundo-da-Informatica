@@ -250,23 +250,42 @@
                             <p class="multi-file-security-note"><i class="fas fa-shield-alt" aria-hidden="true"></i> Os arquivos são baixados individualmente para evitar múltiplas aberturas automáticas no navegador.</p>
                         </div>
                         {% else %}
+                        {% set ds_access = datasheet_access_info(post) %}
+                        {% if ds_access and ds_access.kind == 'page' %}
+                        {# Sem PDF direto: abre a página oficial em outra aba (não pode ser embutida). #}
+                        <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn-download-primary download-btn" data-action="download" target="_blank" rel="noopener">
+                            <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+                            <span>Abrir datasheet</span>
+                            <span class="download-button-format">{{ ds_access.host }}</span>
+                        </a>
+                        {% else %}
                         <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn-download-primary download-btn" data-action="download">
                             <i class="fas fa-download"></i>
-                            <span>Download {{ (dl_files_detail[0].type if dl_files_detail else post.file_type) or 'Arquivo' }}</span>
-                            {% if dl_files_detail and dl_files_detail[0].format %}<span class="download-button-format">{{ dl_files_detail[0].format }}</span>{% elif post.file_extension %}<span class="download-button-format">{{ post.file_extension }}</span>{% endif %}
+                            <span>{% if ds_access %}Baixar PDF{% else %}Download {{ (dl_files_detail[0].type if dl_files_detail else post.file_type) or 'Arquivo' }}{% endif %}</span>
+                            {% if ds_access %}{% elif dl_files_detail and dl_files_detail[0].format %}<span class="download-button-format">{{ dl_files_detail[0].format }}</span>{% elif post.file_extension %}<span class="download-button-format">{{ post.file_extension }}</span>{% endif %}
                             {% if dl_files_detail and dl_files_detail[0].size %}<span class="download-button-size">{{ dl_files_detail[0].size }}</span>{% endif %}
                         </a>
-                        {% endif %}
-                        {% if datasheet_pdf_available(post) %}
-                        <a href="{{ url_for('download_post', post_id=post.id, modo='visualizar') }}" class="btn-view-pdf download-btn" data-action="download">
+                        {% if ds_access %}
+                        <a href="{{ url_for('download_post', post_id=post.id, modo='visualizar') }}" class="btn-view-pdf download-btn" data-action="download"
+                            data-pdf-viewer="true"
+                            data-pdf-src="{{ url_for('download_post', post_id=post.id, modo='pdf') }}"
+                            data-pdf-title="{{ post.title }}"
+                            data-pdf-download="{{ url_for('download_post', post_id=post.id) }}"
+                            data-pdf-source="{{ ds_access.pdf_url }}"
+                            data-pdf-source-host="{{ ds_access.host }}">
                             <i class="fas fa-book-open" aria-hidden="true"></i>
-                            <span>Abrir no navegador</span>
-                            <span class="download-button-format">PDF</span>
+                            <span>Abrir PDF</span>
+                            <span class="download-button-format">no site</span>
                         </a>
+                        {% endif %}
+                        {% endif %}
                         {% endif %}
                         <p class="download-notice">
                             <i class="fas fa-info-circle"></i>
-                            {% if current_user.is_authenticated %}O acesso ao arquivo respeita os limites do seu plano.{% if datasheet_pdf_available(post) %} Abrir e baixar o mesmo datasheet no mesmo dia conta uma vez.{% endif %}{% else %}Entre na sua conta para iniciar o download.{% endif %}
+                            {% if not current_user.is_authenticated %}Entre na sua conta para acessar o arquivo.
+                            {% elif ds_access and ds_access.kind == 'page' %}Abre a página oficial em uma nova aba. O acesso respeita os limites do seu plano.
+                            {% elif ds_access %}O PDF abre numa janela do site que continua aberta enquanto você navega. Abrir e baixar o mesmo datasheet no mesmo dia conta uma vez no seu plano.
+                            {% else %}O acesso ao arquivo respeita os limites do seu plano.{% endif %}
                         </p>
                     </div>
                 </div>

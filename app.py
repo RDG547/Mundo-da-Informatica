@@ -1538,8 +1538,35 @@ def handle_403_error(e):
     return render_template('errors/403.html', title='Acesso não permitido'), 403
 
 
+def _trailing_slash_redirect_target():
+    """Retorna a URL sem a barra final quando ela corresponde a uma rota real.
+
+    Só vale para 404 de roteamento (nenhuma regra casou). Um 404 lançado
+    dentro de uma view tem ``request.url_rule`` preenchido e é mantido.
+    """
+    path = request.path or ''
+    if request.method not in ('GET', 'HEAD') or request.url_rule is not None:
+        return None
+    if path == '/' or not path.endswith('/'):
+        return None
+    stripped = path.rstrip('/')
+    if not stripped:
+        return None
+    try:
+        endpoint, _args = app.url_map.bind_to_environ(request.environ).match(stripped, method=request.method)
+    except Exception:
+        return None
+    if endpoint == 'static':
+        return None
+    query = request.query_string.decode('utf-8', 'ignore')
+    return f'{stripped}?{query}' if query else stripped
+
+
 @app.errorhandler(404)
 def handle_404_error(e):
+    redirect_target = _trailing_slash_redirect_target()
+    if redirect_target:
+        return redirect(redirect_target, code=301)
     if _is_json_like_request():
         return jsonify({'success': False, 'error': 'Recurso não encontrado.'}), 404
     return render_template('errors/404.html', title='Página não encontrada'), 404
@@ -9538,6 +9565,12 @@ def datasheet_library():
         manufacturer=manufacturer, component_categories=categories,
         component_manufacturers=manufacturers, title='Datasheets de componentes',
     )
+
+
+@app.route('/datasheet')
+def datasheet_category_shortcut():
+    """/datasheet é o prefixo dos posts; a listagem pública fica na categoria."""
+    return redirect(url_for('category', category='datasheet'), code=301)
 
 
 @app.route('/datasheet/<string:slug>')

@@ -254,6 +254,8 @@ def test_manual_preview_materializes_component_and_public_routes(client):
     assert library.status_code == detail.status_code == search.status_code == 200
     assert 'TPS51225' in library.get_data(as_text=True)
     assert 'Tensão de entrada' in detail.get_data(as_text=True)
+    assert 'css/datasheet-public.css' in detail.get_data(as_text=True)
+    assert 'css/post-detail.css' not in detail.get_data(as_text=True)
     assert 'Datasheets' in search.get_data(as_text=True)
 
 
@@ -280,6 +282,40 @@ def test_manual_datasheet_category_post_opens_on_datasheet_route(client):
     assert legacy.status_code == 301
     assert legacy.headers['Location'].endswith('/datasheet/datasheet-manual-de-teste')
     assert missing.status_code == 404
+    # O post manual usa o layout de post e precisa do mesmo CSS dos demais posts.
+    assert 'css/post-detail.css' in detail.get_data(as_text=True)
+    assert 'css/datasheet-public.css' not in detail.get_data(as_text=True)
+
+
+def test_datasheet_shortcut_and_trailing_slash_urls_do_not_404(client):
+    with app.app_context():
+        db.session.add(Post(
+            title='Datasheet com barra final',
+            content='Informações técnicas do componente.',
+            download_link='https://example.test/datasheet.pdf',
+            category_str='Datasheet',
+            slug='datasheet-com-barra-final',
+            is_active=True,
+        ))
+        db.session.commit()
+
+    shortcut = client.get('/datasheet')
+    shortcut_slash = client.get('/datasheet/')
+    post_slash = client.get('/datasheet/datasheet-com-barra-final/')
+    category_slash = client.get('/categoria/datasheet/?page=2')
+    unknown_slash = client.get('/rota-inexistente/')
+    missing_post = client.get('/datasheet/componente-inexistente/', follow_redirects=True)
+
+    assert shortcut.status_code == 301
+    assert shortcut.headers['Location'].endswith('/categoria/datasheet')
+    assert shortcut_slash.status_code == 301
+    assert shortcut_slash.headers['Location'].endswith('/datasheet')
+    assert post_slash.status_code == 301
+    assert post_slash.headers['Location'].endswith('/datasheet/datasheet-com-barra-final')
+    assert category_slash.status_code == 301
+    assert category_slash.headers['Location'].endswith('/categoria/datasheet?page=2')
+    assert unknown_slash.status_code == 404
+    assert missing_post.status_code == 404
 
 
 def test_automatic_datasheet_materialization_creates_a_real_post():

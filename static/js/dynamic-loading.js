@@ -126,6 +126,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
         bindEvents() {
             // Intercept all internal links - use capture phase to execute before other listeners
             document.addEventListener('click', (e) => {
+                if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
                 // As miniaturas usam o link do post como fallback, mas o clique
                 // principal pertence ao lightbox global. Deixar o evento seguir
                 // evita que a navegação dinâmica cancele a ampliação da imagem.
@@ -237,7 +238,7 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         shouldInterceptLink(link) {
-            if (!link || !link.href) return false;
+            if (!link || !link.href || link.matches('.home-page-btn[data-page]')) return false;
 
             // Don't intercept external links
             if (link.hostname !== window.location.hostname) return false;
@@ -518,14 +519,14 @@ if (typeof window.DynamicLoader !== 'undefined') {
         }
 
         async updatePage(pageData, url, options = {}) {
-            const { preserveScroll = false } = options;
+            const { preserveScroll = false, background = false } = options;
             // Update page title
             document.title = pageData.title;
             this.updateHeadMetadata(pageData.head);
 
             // The outgoing page must not be painted with the incoming route's styles.
             const publicRoot = document.querySelector('.main-content-container, .admin-content-wrapper');
-            if (publicRoot) { publicRoot.style.transition = 'none'; publicRoot.style.visibility = 'hidden'; }
+            if (publicRoot && !background) { publicRoot.style.transition = 'none'; publicRoot.style.visibility = 'hidden'; }
             try {
             await this.loadPageStyles(url, pageData.styles);
 
@@ -603,6 +604,51 @@ if (typeof window.DynamicLoader !== 'undefined') {
             }
         }
 
+        patchRecentPosts(data) {
+            const grid = document.getElementById('recent-posts-grid');
+            const incoming = data.content?.querySelector('#recent-posts-grid');
+            const container = document.getElementById('recent-posts-container');
+            const nextContainer = data.content?.querySelector('#recent-posts-container');
+            if (!grid || !incoming || !container || !nextContainer || grid.getAttribute('aria-busy') === 'true') return false;
+            if (container.dataset.currentPage !== nextContainer.dataset.currentPage) return false;
+            const signature = card => JSON.stringify([
+                card.dataset.postCardId, card.querySelector('h3 a')?.textContent,
+                card.querySelector('h3 a')?.getAttribute('href'),
+                card.querySelector('.post-description-text')?.textContent.trim(),
+                card.querySelector('.post-category')?.textContent.replace(/\s+/g,' ').trim(),
+                card.querySelector('.post-image img')?.getAttribute('src'),
+                card.querySelector('.post-board-code')?.textContent.trim(),
+                !!card.querySelector('.verified-resource-badge'),
+                Array.from(card.querySelectorAll('.post-card-actions a,.post-card-actions button'), button => [button.getAttribute('href'),button.textContent.trim(),button.dataset.downloadFiles,button.dataset.pdfSrc,button.classList.contains('favorited')])
+            ]);
+            const oldCards = Array.from(grid.children);
+            const newCards = Array.from(incoming.children);
+            if (oldCards.map(signature).join('|') !== newCards.map(signature).join('|')) {
+                const oldById = new Map(oldCards.map(card => [card.dataset.postCardId, card]));
+                const fragment = document.createDocumentFragment();
+                newCards.forEach(card => {
+                    const old = oldById.get(card.dataset.postCardId);
+                    fragment.appendChild(old && signature(old) === signature(card) ? old : document.importNode(card,true));
+                });
+                grid.replaceChildren(fragment);
+                window.setupDownloadButtons?.();
+            }
+            for (const id of ['home-pagination','home-pagination-top']) {
+                const current = document.getElementById(id);
+                const next = data.content.querySelector('#'+id);
+                if (current && next && current.innerHTML !== next.innerHTML) current.innerHTML = next.innerHTML;
+                else if (Boolean(current) !== Boolean(next)) return false;
+            }
+            const nav = document.getElementById('primary-navigation');
+            if (nav && data.navigation && nav.innerHTML !== data.navigation) {
+                if (window.mdiReplaceNavigation) window.mdiReplaceNavigation(nav,data.navigation);
+                else nav.innerHTML = data.navigation;
+                window.initNavbar?.();
+                this.updateActiveNavigation(location.href);
+            }
+            return true;
+        }
+
         // Live catalogue updates stay inside the current document and never
         // trigger the normal navigation fallback on a transient network error.
         async refreshPublicCatalogue(refreshContent = true) {
@@ -628,11 +674,17 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     document.body.style.overflow === 'hidden' ||
                     document.getElementById('multiDownloadModal')?.style.display === 'flex') return false;
                 if (refreshContent) {
+                    if (document.querySelector('#recent-posts-grid[aria-busy="true"]')) return false;
                     this.isLoading = true;
                     applying = true;
                     if (url !== originalUrl) history.replaceState({url}, '', url);
                     this.currentUrl = url;
-                    await this.updatePage(data, url, { preserveScroll: true });
+                    // For home, preserve the current document and its pagination handlers.
+                    if (url === originalUrl && new URL(url).pathname === '/' && this.patchRecentPosts(data)) {
+                        // Grid and pagination are updated in-place, without rerunning the whole page.
+                    } else {
+                        await this.updatePage(data, url, { preserveScroll: true, background: url === originalUrl });
+                    }
                     window.scrollTo({top:scroll, behavior:'instant'});
                 } else {
                     const nav = document.getElementById('primary-navigation');

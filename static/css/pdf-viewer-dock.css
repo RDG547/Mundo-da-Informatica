@@ -150,12 +150,21 @@ html.mdi-pdf-dock-max .scroll-top { visibility: hidden; opacity: 0; pointer-even
     html.mdi-pdf-dock-open .scroll-top { visibility: hidden; opacity: 0; pointer-events: none; }
 }
 
-/* Botão "Abrir" dos cards de Datasheet com PDF */
-.post-card .post-card-actions > .btn-open-pdf,
-.post-card .btn-open-pdf {
-    background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
-    color: #312e81;
-    border: 0;
+/* Keep the download and embedded viewer together, including narrow cards. */
+.post-card .post-card-actions.has-pdf-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.post-card .post-card-actions.has-pdf-actions > .btn { min-width:0!important; width:100%; max-width:100%; box-sizing:border-box; min-height:44px; padding:10px 5px!important; gap:5px; font-size:clamp(.78rem,2.5vw,.9rem); white-space:nowrap; }
+.post-card .post-card-actions.has-pdf-actions > .btn i { font-size:1rem; }
+.post-card .post-card-actions.has-pdf-actions > .post-card-details { grid-column:1/-1; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) { grid-template-columns:repeat(2,minmax(0,1fr)) 44px; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) > .btn-download { grid-column:1; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) > .btn-open-pdf { grid-column:2/4; }
+.post-card .post-card-actions.has-pdf-actions:has(.favorite-btn-card) > .post-card-details { grid-column:1/3; }
+.post-card .post-card-actions.has-pdf-actions > .favorite-btn-card { grid-column:3; min-width:0; width:44px; }
+.post-card .btn-open-pdf, .btn-view-pdf {
+    background:var(--primary-accessible,var(--primary-color))!important;
+    color:#fff!important; border:0;
 }
-.post-card .post-card-actions > .btn-open-pdf:hover,
-.post-card .btn-open-pdf:hover { background: linear-gradient(135deg, #a5b4fc, #c4b5fd); color: #312e81; filter: saturate(1.2); }
+.post-card .btn-open-pdf:hover, .btn-view-pdf:hover {
+    background:var(--secondary-color,var(--primary-color))!important;
+    color:#fff!important;
+}

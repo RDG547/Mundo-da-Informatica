@@ -533,7 +533,7 @@
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-responsive.css', v='20261208a') }}" data-static-base-style="true">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css', v='20261207b') }}" data-static-base-style="true">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pdf-viewer-dock.css', v='20261208b') }}" data-static-base-style="true">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pdf-viewer-dock.css', v='20261208-search') }}" data-static-base-style="true">
 </head>
 
 <body
@@ -832,8 +832,8 @@
     <script src="{{ url_for('static', filename='js/site-settings-live.js') }}" data-static-base-script="true"></script>
     {% if has_chat_access %}<script src="{{ url_for('static', filename='js/realtime-chat.js') }}" data-static-base-script="true"></script>{% endif %}
     <script src="{{ url_for('static', filename='js/project-dropdowns.js') }}" data-static-base-script="true"></script>
-    <script src="{{ url_for('static', filename='js/public-post-card.js', v='20261208c') }}" data-static-base-script="true"></script>
-    <script src="{{ url_for('static', filename='js/pdf-viewer-dock.js', v='20261208b') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/public-post-card.js', v='20261208-search') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/pdf-viewer-dock.js', v='20261208-search') }}" data-static-base-script="true"></script>
     {% block extra_js %}{% endblock %}
 
     
@@ -863,7 +863,7 @@
     </script>
 
     <!-- Dynamic Loading -->
-    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261207-design1') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261208-stable') }}" data-static-base-script="true"></script>
 
     <!-- Particles Animation -->
     {% if request.endpoint == 'home' %}<script src="{{ url_for('static', filename='js/particles.js') }}"></script>{% endif %}

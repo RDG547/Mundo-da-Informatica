@@ -39,12 +39,13 @@ def fetch(url):
 
 TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
 
-def fetch_page(url, attempts=4, wait=15):
+def fetch_page(url, attempts=8, wait=30):
     """Busca uma página pública, repetindo em falhas temporárias.
 
     Todo deploy no Render dispara este envio no mesmo minuto em que o servidor
-    é trocado; uma página pode responder 502/503 ou estourar o tempo por alguns
-    segundos. Só depois de esgotar as tentativas a falha é tratada como real.
+    é trocado. Como o serviço usa disco persistente, o Render para a instância
+    antiga antes de subir a nova, e o site fica fora do ar por cerca de 1 minuto.
+    Por isso espera até ~3,5 minutos pela volta; só então a falha é tratada como real.
     """
     for attempt in range(attempts):
         try:

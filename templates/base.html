@@ -1587,7 +1587,8 @@
         .crawl-pagination .crawl-page-link[aria-disabled="true"] { opacity:.45; cursor:default; }
         .crawl-pagination .crawl-page-current { background:rgba(var(--primary-rgb),.12); color:var(--text-primary); }
         .crawl-pagination .crawl-page-current strong { color:var(--primary-color); }
-        #floating-search-btn { position:fixed; right:30px; bottom:30px; width:50px; height:50px; display:grid; place-items:center; border:0; border-radius:50%; background:var(--primary-color); color:#fff; cursor:pointer; font-size:1.1rem; z-index:999; box-shadow:0 5px 20px rgba(var(--primary-rgb),.3); transition:bottom .25s,transform .2s; }
+        #floating-search-btn { position:fixed; right:30px; bottom:30px; width:50px; height:50px; display:grid; place-items:center; border:0; border-radius:50%; background:linear-gradient(135deg,#fcd34d,#fb923c); color:#5a2a06; cursor:pointer; font-size:1.1rem; z-index:999; box-shadow:0 5px 20px rgba(251,146,60,.35); transition:bottom .25s,transform .2s,box-shadow .2s,filter .2s; }
+        html body #floating-search-btn:hover, html body #floating-search-btn:focus-visible { background:linear-gradient(135deg,#fcd34d,#fb923c); box-shadow:0 8px 25px rgba(249,115,22,.4); filter:saturate(1.15); }
         body:has(#floating-chat-btn) #floating-search-btn,body:has(.scroll-top.active) #floating-search-btn { bottom:90px; }
         body:has(#floating-chat-btn):has(.scroll-top.active) #floating-search-btn { bottom:150px; }
         body:has(#floating-chat-panel.open) #floating-search-btn { visibility:hidden; opacity:0; pointer-events:none; }

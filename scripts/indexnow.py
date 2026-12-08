@@ -37,6 +37,26 @@ def fetch(url):
     except urllib.error.HTTPError as error:
         return error.code, b'', error.headers
 
+TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
+
+def fetch_page(url, attempts=4, wait=15):
+    """Busca uma página pública, repetindo em falhas temporárias.
+
+    Todo deploy no Render dispara este envio no mesmo minuto em que o servidor
+    é trocado; uma página pode responder 502/503 ou estourar o tempo por alguns
+    segundos. Só depois de esgotar as tentativas a falha é tratada como real.
+    """
+    for attempt in range(attempts):
+        try:
+            status, body, headers = fetch(url)
+        except OSError:
+            status, body, headers = 0, b'', {}
+        if status not in TRANSIENT_STATUSES and status != 0:
+            return status, body, headers
+        if attempt < attempts - 1:
+            time.sleep(wait)
+    return status, body, headers
+
 def allowed(url):
     u = urllib.parse.urlsplit(url)
     path = urllib.parse.unquote(u.path).lower()
@@ -89,7 +109,7 @@ def main():
         if not robots.can_fetch('Bingbot', url):
             raise RuntimeError('Sitemap URL disallowed by robots.txt: ' + url)
         if CONFIG['mode'] == 'html':
-            status, html, headers = fetch(url)
+            status, html, headers = fetch_page(url)
             if status != 200 or 'text/html' not in headers.get('Content-Type', '').lower():
                 raise RuntimeError('Public page not available: ' + url)
             if 'noindex' in headers.get('X-Robots-Tag', '').lower():

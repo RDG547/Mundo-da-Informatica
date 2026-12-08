@@ -19,5 +19,35 @@ class IndexNowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.parse_sitemap(b'<html/>')
 
+    def test_fetch_page_retries_transient_failures(self):
+        answers = [(502, b'', {}), OSError('timeout'), (200, b'<html></html>', {'Content-Type': 'text/html'})]
+        def fake_fetch(url):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        original = m.fetch
+        m.fetch = fake_fetch
+        try:
+            status, body, _ = m.fetch_page(m.ORIGIN + '/x', attempts=4, wait=0)
+        finally:
+            m.fetch = original
+        self.assertEqual(status, 200)
+        self.assertEqual(answers, [])
+
+    def test_fetch_page_does_not_retry_real_errors(self):
+        calls = []
+        def fake_fetch(url):
+            calls.append(url)
+            return 404, b'', {}
+        original = m.fetch
+        m.fetch = fake_fetch
+        try:
+            status, _, _ = m.fetch_page(m.ORIGIN + '/x', attempts=4, wait=0)
+        finally:
+            m.fetch = original
+        self.assertEqual(status, 404)
+        self.assertEqual(len(calls), 1)
+
 if __name__ == '__main__':
     unittest.main()

@@ -129,6 +129,22 @@
                     downloadLink.innerHTML = '<i class="fas fa-download"></i> Download';
                 }
                 buttons.appendChild(downloadLink);
+                if (post.datasheet_pdf) {
+                    // Datasheet com PDF: abre na janela flutuante do site.
+                    const openLink = createElement('a');
+                    openLink.href = post.datasheet_pdf.page;
+                    openLink.className = 'btn btn-open-pdf download-btn';
+                    openLink.dataset.action = 'download';
+                    openLink.dataset.pdfViewer = 'true';
+                    openLink.dataset.pdfSrc = post.datasheet_pdf.src;
+                    openLink.dataset.pdfTitle = post.title;
+                    openLink.dataset.pdfDownload = post.download_link;
+                    openLink.dataset.pdfSource = post.datasheet_pdf.source_url || '';
+                    openLink.dataset.pdfSourceHost = post.datasheet_pdf.source_host || '';
+                    openLink.title = 'Abrir o PDF numa janela do site';
+                    openLink.innerHTML = '<i class="fas fa-book-open"></i> Abrir';
+                    buttons.appendChild(openLink);
+                }
             }
         }
 

@@ -67,6 +67,18 @@
             <a href="{{ url_for('download_post', post_id=post.id) }}" class="btn btn-download download-btn" data-action="download">
                 <i class="fas fa-download"></i> Download
             </a>
+            {% if card_ds_access and card_ds_access.kind == 'pdf' %}
+            <a href="{{ url_for('download_post', post_id=post.id, modo='visualizar') }}" class="btn btn-open-pdf download-btn" data-action="download"
+                data-pdf-viewer="true"
+                data-pdf-src="{{ url_for('download_post', post_id=post.id, modo='pdf') }}"
+                data-pdf-title="{{ post.title }}"
+                data-pdf-download="{{ url_for('download_post', post_id=post.id) }}"
+                data-pdf-source="{{ card_ds_access.pdf_url }}"
+                data-pdf-source-host="{{ card_ds_access.host }}"
+                title="Abrir o PDF numa janela do site">
+                <i class="fas fa-book-open"></i> Abrir
+            </a>
+            {% endif %}
             {% endif %}
             {% endif %}
             {% endif %}

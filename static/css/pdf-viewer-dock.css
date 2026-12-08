@@ -37,7 +37,8 @@
     position: fixed;
     margin: 0;
     padding: 0;
-    right: 16px;
+    left: 16px;
+    right: auto;
     bottom: 16px;
     z-index: 1250;
     display: flex;
@@ -90,9 +91,9 @@
 
 /* Minimizada: só uma pílula no canto, para continuar navegando. */
 .mdi-pdf-dock[data-state="min"] {
-    left: 12px;
+    left: 16px;
     right: auto;
-    bottom: max(12px, env(safe-area-inset-bottom));
+    bottom: max(16px, env(safe-area-inset-bottom));
     width: min(320px, calc(100vw - 110px));
     height: auto;
     border-radius: 999px;
@@ -138,9 +139,23 @@
     .pdf-viewer-actions .mdi-pdf-btn.primary .mdi-pdf-label { display: inline; }
 }
 
-/* Com o PDF aberto, os botões flutuantes do canto saem da frente (voltam ao minimizar). */
-html.mdi-pdf-dock-open #floating-search-btn,
-html.mdi-pdf-dock-open #floating-chat-btn,
-html.mdi-pdf-dock-open .back-to-top,
-html.mdi-pdf-dock-open #back-to-top,
-html.mdi-pdf-dock-open .scroll-top { visibility: hidden; opacity: 0; pointer-events: none; }
+/* A janela fica à esquerda; no celular e em tela cheia ela cobre o canto direito,
+   então os botões flutuantes saem da frente (voltam ao minimizar). */
+html.mdi-pdf-dock-max #floating-search-btn,
+html.mdi-pdf-dock-max #floating-chat-btn,
+html.mdi-pdf-dock-max .scroll-top { visibility: hidden; opacity: 0; pointer-events: none; }
+@media (max-width: 767px) {
+    html.mdi-pdf-dock-open #floating-search-btn,
+    html.mdi-pdf-dock-open #floating-chat-btn,
+    html.mdi-pdf-dock-open .scroll-top { visibility: hidden; opacity: 0; pointer-events: none; }
+}
+
+/* Botão "Abrir" dos cards de Datasheet com PDF */
+.post-card .post-card-actions > .btn-open-pdf,
+.post-card .btn-open-pdf {
+    background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
+    color: #312e81;
+    border: 0;
+}
+.post-card .post-card-actions > .btn-open-pdf:hover,
+.post-card .btn-open-pdf:hover { background: linear-gradient(135deg, #a5b4fc, #c4b5fd); color: #312e81; filter: saturate(1.2); }

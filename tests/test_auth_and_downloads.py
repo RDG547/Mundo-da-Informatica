@@ -669,7 +669,9 @@ def test_datasheet_buttons_follow_access_type(client):
 
     for slug in ("opa228-botao", "ao3400-botao"):
         body = client.get(f"/datasheet/{slug}").get_data(as_text=True)
-        assert "Baixar PDF" in body and "Abrir PDF" in body, slug
+        # Download mantém a aparência padrão; "Abrir PDF" sem indicativo extra.
+        assert "<span>Download Arquivo</span>" in body, slug
+        assert "<span>Abrir PDF</span>" in body and "no site</span>" not in body
         assert 'data-pdf-viewer="true"' in body
         assert "modo=pdf" in body
     page_body = client.get("/datasheet/bss123-botao").get_data(as_text=True)
@@ -680,10 +682,16 @@ def test_datasheet_buttons_follow_access_type(client):
 
     category = client.get("/categoria/datasheet").get_data(as_text=True)
     assert "fa-external-link-alt\"></i> Abrir" in category
+    # Cards de Datasheet com PDF ganham o botão "Abrir" da janela do site.
+    assert category.count('class="btn btn-open-pdf download-btn"') == 2
+    home = client.get("/").get_data(as_text=True)
+    assert home.count('class="btn btn-open-pdf download-btn"') == 2
     payload = client.get("/api/category-posts/Datasheet?page=1").get_json()
-    kinds = {post["title"]: post["datasheet_access"] for post in payload["posts"]}
-    assert kinds["BSS123-BOTAO Datasheet"] == "page"
-    assert kinds["OPA228-BOTAO Datasheet"] == "pdf"
+    by_title = {post["title"]: post for post in payload["posts"]}
+    assert by_title["BSS123-BOTAO Datasheet"]["datasheet_access"] == "page"
+    assert by_title["BSS123-BOTAO Datasheet"]["datasheet_pdf"] is None
+    assert by_title["OPA228-BOTAO Datasheet"]["datasheet_access"] == "pdf"
+    assert by_title["OPA228-BOTAO Datasheet"]["datasheet_pdf"]["src"].endswith("modo=pdf")
 
 
 def test_embedded_pdf_mode_streams_inline_and_counts_once(client, monkeypatch):

@@ -334,6 +334,7 @@
             this.root.hidden = state === 'closed';
             this.root.dataset.state = state;
             document.documentElement.classList.toggle('mdi-pdf-dock-open', state === 'open' || state === 'max');
+            document.documentElement.classList.toggle('mdi-pdf-dock-max', state === 'max');
             this.els.expand.firstChild.className = 'fas ' + (state === 'max' ? 'fa-compress' : 'fa-expand');
             this.els.expand.title = state === 'max' ? 'Sair da tela cheia' : 'Tela cheia';
             if ((state === 'open' || state === 'max') && !this.loaded && this.opts) this.load(this.opts.page || 1);

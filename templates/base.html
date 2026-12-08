@@ -213,8 +213,10 @@
     {% endif %}
     {% if request.endpoint in ['category', 'subcategory', 'all_categories', 'posts'] %}<link id="category-css" rel="stylesheet" href="{{ url_for('static', filename='css/category.css') }}">{% endif %}
     {% if request.endpoint == 'profile' %}<link id="profile-css" rel="stylesheet" href="{{ url_for('static', filename='css/profile-page.css') }}">{% endif %}
-    {% if request.endpoint in ['post', 'post_by_slug'] %}<link id="post-detail-css" rel="stylesheet" href="{{ url_for('static', filename='css/post-detail.css') }}">{% endif %}
-    {% if request.endpoint in ['datasheet_library', 'datasheet_component_detail'] %}<link id="datasheet-css" rel="stylesheet" href="{{ url_for('static', filename='css/datasheet-public.css') }}">{% endif %}
+    {# Posts da categoria Datasheet usam /datasheet/<slug>: a rota de componentes delega para post_by_slug, mas o endpoint continua sendo datasheet_component_detail. #}
+    {% set is_post_detail_page = request.endpoint in ['post', 'post_by_slug'] or (request.endpoint == 'datasheet_component_detail' and post is defined and post) %}
+    {% if is_post_detail_page %}<link id="post-detail-css" rel="stylesheet" href="{{ url_for('static', filename='css/post-detail.css') }}">{% endif %}
+    {% if request.endpoint in ['datasheet_library', 'datasheet_component_detail'] and not is_post_detail_page %}<link id="datasheet-css" rel="stylesheet" href="{{ url_for('static', filename='css/datasheet-public.css') }}">{% endif %}
     {% if request.endpoint == 'plans' %}<link id="plans-css" rel="stylesheet" href="{{ url_for('static', filename='css/plans.css') }}">{% endif %}
 
     {% block extra_css %}{% endblock %}

@@ -161,6 +161,8 @@ def main():
             if response.status not in (200, 202):
                 raise RuntimeError('Unexpected IndexNow status: ' + str(response.status))
             print('IndexNow HTTP', response.status, '| URLs accepted for processing:', len(pending))
+            for url in pending:
+                print('  enviada:', url)
     else:
         print('No changed public URLs; no IndexNow notification sent.')
     STATE.parent.mkdir(parents=True, exist_ok=True)

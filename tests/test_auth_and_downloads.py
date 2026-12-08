@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from technical_content.storage import UpstreamDownload
 
 import app as app_module
 from app import (
@@ -562,28 +563,42 @@ def _create_datasheet_post(slug, download_link):
 
 
 class _FakeStorage:
-    health_results = {}
+    """Simula a fonte oficial: só os URLs em pdf_urls respondem com PDF."""
+    pdf_urls = set()
     opened = []
 
     def __init__(self, **_kwargs):
         pass
 
-    def health(self, url):
-        ok = self.health_results.get(url, False)
-        return ok, "online" if ok else "falhou", 206 if ok else 403
-
     def open(self, url, _range_header=None):
         _FakeStorage.opened.append(url)
+        if url in _FakeStorage.pdf_urls:
+            return UpstreamDownload(
+                status_code=200,
+                headers={"Content-Type": "application/pdf", "Content-Length": "8"},
+                iterator=iter([b"%PDF-1.7"]),
+                close=lambda: None,
+            )
         raise app_module.StorageError("Storage respondeu com HTTP 403.", status_code=403)
 
 
-def test_datasheet_downloads_go_to_official_source_without_proxy(client, monkeypatch):
+def _use_fake_storage(monkeypatch, *pdf_urls):
     monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "proxy")
     monkeypatch.setattr(app_module, "HttpStorageProvider", _FakeStorage)
-    monkeypatch.setattr(app_module, "_OFFICIAL_DATASHEET_URL_CACHE", {})
     _FakeStorage.opened = []
-    _FakeStorage.health_results = {"https://www.ti.com/lit/ds/symlink/opa228.pdf": True}
+    _FakeStorage.pdf_urls = set(pdf_urls)
 
+
+def _downloads_of(user_id):
+    with app.app_context():
+        return app_module.Download.query.filter_by(user_id=user_id).count()
+
+
+TI_PDF = "https://www.ti.com/lit/ds/symlink/opa228.pdf"
+
+
+def test_datasheet_pdf_downloads_as_file_and_pages_go_to_official_source(client, monkeypatch):
+    _use_fake_storage(monkeypatch, TI_PDF)
     ti_post = _create_datasheet_post("opa228-datasheet", "https://www.ti.com/product/OPA228")
     ti_missing_pdf = _create_datasheet_post("xyz123-datasheet", "https://www.ti.com/product/XYZ123")
     reference_post = _create_datasheet_post(
@@ -597,21 +612,68 @@ def test_datasheet_downloads_go_to_official_source_without_proxy(client, monkeyp
     missing = client.get(f"/download/{ti_missing_pdf}")
     reference = client.get(f"/download/{reference_post}")
 
-    assert ti.status_code == 302
-    assert ti.headers["Location"] == "https://www.ti.com/lit/ds/symlink/opa228.pdf"
+    assert ti.status_code == 200
+    assert ti.headers["Content-Type"] == "application/pdf"
+    assert ti.headers["Content-Disposition"].startswith("attachment;")
+    assert ti.data == b"%PDF-1.7"
     assert missing.status_code == 302
     assert missing.headers["Location"] == "https://www.ti.com/product/XYZ123"
     assert reference.status_code == 302
     assert reference.headers["Location"].startswith("https://www.alldatasheet.com/")
-    assert _FakeStorage.opened == []
+    # Página de referência não passa pelo proxy; só os PDFs oficiais.
+    assert "https://www.alldatasheet.com/datasheet-pdf/view/475856/RICHTEK/RT8206A.html" not in _FakeStorage.opened
+    assert _downloads_of(vip_id) == 3
+
+
+def test_datasheet_pdf_opens_in_browser_viewer_with_plan_limits(client, monkeypatch):
+    _use_fake_storage(monkeypatch, TI_PDF, "https://www.ti.com/lit/ds/symlink/lm324.pdf")
+    first = _create_datasheet_post("opa228-view", "https://www.ti.com/product/OPA228")
+    second = _create_datasheet_post("lm324-view", "https://www.ti.com/product/LM324")
+    free_id = create_user("free_viewer", plan="free")
+    login_session(client, free_id)
+
+    page = client.get(f"/download/{first}?modo=visualizar")
+    body = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert 'id="pdfViewer"' in body
+    assert "noindex" in body
+    pdf_path = body.split('data-pdf-url="', 1)[1].split('"', 1)[0]
+
+    pdf = client.get(pdf_path, headers={"X-Requested-With": "XMLHttpRequest"})
+    assert pdf.status_code == 200
+    assert pdf.headers["Content-Disposition"].startswith("inline;")
+    assert pdf.headers["Content-Type"] == "application/pdf"
+
+    # Ver e depois baixar o mesmo datasheet no mesmo dia conta uma vez.
+    download_same = client.get(f"/download/{first}")
+    assert download_same.status_code == 200
+    assert _downloads_of(free_id) == 1
+    assert client.get(f"/check-download-limit?post_id={first}").get_json()["can_download"] is True
+
+    # Outro datasheet respeita o limite do plano gratuito.
+    assert client.get(f"/check-download-limit?post_id={second}").get_json()["can_download"] is False
+    blocked_page = client.get(f"/download/{second}?modo=visualizar", headers={"X-Requested-With": "XMLHttpRequest"})
+    assert blocked_page.status_code == 403
     with app.app_context():
-        assert app_module.Download.query.filter_by(user_id=vip_id).count() == 3
+        second_file = TechnicalFile.query.filter_by(post_id=second).first()
+    if second_file:
+        blocked_pdf = client.get(f"/download/file/{second_file.id}/pdf", headers={"X-Requested-With": "XMLHttpRequest"})
+        assert blocked_pdf.status_code == 403
+    assert _downloads_of(free_id) == 1
+
+
+def test_open_in_browser_button_only_for_datasheets_with_official_pdf(client):
+    _create_datasheet_post("opa228-botao", "https://www.ti.com/product/OPA228")
+    _create_datasheet_post("ao3400-botao", "https://www.aosmd.com/res/datasheets/AO3400.pdf")
+    _create_datasheet_post("bss123-botao", "https://www.nexperia.com/product/BSS123")
+
+    assert "Abrir no navegador" in client.get("/datasheet/opa228-botao").get_data(as_text=True)
+    assert "Abrir no navegador" in client.get("/datasheet/ao3400-botao").get_data(as_text=True)
+    assert "Abrir no navegador" not in client.get("/datasheet/bss123-botao").get_data(as_text=True)
 
 
 def test_repeated_datasheet_click_counts_once_and_is_not_blocked(client, monkeypatch):
-    monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "proxy")
-    monkeypatch.setattr(app_module, "HttpStorageProvider", _FakeStorage)
-    _FakeStorage.health_results = {}
+    _use_fake_storage(monkeypatch)
     post_id = _create_datasheet_post(
         "bss123-datasheet", "https://www.alldatasheet.com/datasheet-pdf/view/1/NEXPERIA/BSS123.html"
     )
@@ -624,14 +686,11 @@ def test_repeated_datasheet_click_counts_once_and_is_not_blocked(client, monkeyp
     assert first.status_code == 302
     assert repeated.status_code == 302
     assert repeated.headers["Location"] == first.headers["Location"]
-    with app.app_context():
-        assert app_module.Download.query.filter_by(user_id=free_id).count() == 1
+    assert _downloads_of(free_id) == 1
 
 
 def test_non_datasheet_downloads_still_use_private_proxy(client, monkeypatch):
-    monkeypatch.setitem(app.config, "DOWNLOAD_DELIVERY_MODE", "proxy")
-    monkeypatch.setattr(app_module, "HttpStorageProvider", _FakeStorage)
-    _FakeStorage.opened = []
+    _use_fake_storage(monkeypatch)
     post_id = create_multi_file_post()
     vip_id = create_user("vip_bios_proxy", plan="vip")
     login_session(client, vip_id)

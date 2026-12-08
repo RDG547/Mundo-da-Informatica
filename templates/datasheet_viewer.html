@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    .pdf-viewer-page { max-width: 1100px; margin: 0 auto; padding: 16px 12px 40px; box-sizing: border-box; }
+    .pdf-viewer-toolbar { position: sticky; top: 70px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 14px; background: var(--card-bg, #fff); box-shadow: 0 6px 20px rgba(0, 0, 0, .08); border: 1px solid rgba(var(--primary-rgb), .15); }
+    .pdf-viewer-title { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+    .pdf-viewer-title small { display: block; font-weight: 500; font-size: .78rem; color: var(--gray-color); }
+    .pdf-viewer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pdf-viewer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; min-width: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(var(--primary-rgb), .25); background: rgba(var(--primary-rgb), .08); color: var(--primary-color); font: inherit; font-size: .9rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .pdf-viewer-btn:hover { background: rgba(var(--primary-rgb), .16); color: var(--primary-color); }
+    .pdf-viewer-btn.primary { background: linear-gradient(135deg, #667eea, #764ba2); border-color: transparent; color: #fff; }
+    .pdf-viewer-btn:disabled { opacity: .45; cursor: default; }
+    .pdf-viewer-page-info { min-width: 64px; text-align: center; font-size: .85rem; color: var(--gray-color); font-variant-numeric: tabular-nums; }
+    .pdf-viewer-status { margin: 28px auto; max-width: 520px; padding: 22px 18px; border-radius: 14px; background: var(--card-bg, #fff); text-align: center; color: var(--text-color); box-shadow: 0 4px 16px rgba(0, 0, 0, .06); }
+    .pdf-viewer-status p { margin: 10px 0 0; }
+    .pdf-viewer-status .pdf-viewer-actions { justify-content: center; margin-top: 14px; }
+    .pdf-viewer-pages { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 16px; overflow-x: auto; }
+    .pdf-viewer-sheet { position: relative; background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, .14); max-width: none; }
+    .pdf-viewer-sheet canvas { display: block; width: 100%; height: 100%; }
+    .pdf-viewer-source { margin: 14px 0 0; text-align: center; font-size: .82rem; color: var(--gray-color); }
+    .pdf-viewer-source a { color: var(--primary-color); }
+    @media (max-width: 767px) {
+        .pdf-viewer-toolbar { top: 62px; }
+        .pdf-viewer-actions { width: 100%; justify-content: space-between; }
+        .pdf-viewer-btn .label { display: none; }
+        .pdf-viewer-btn.primary .label { display: inline; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="pdf-viewer-page" id="pdfViewer"
+    data-pdf-url="{{ pdf_url }}"
+    data-pdfjs="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+    data-pdfjs-worker="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js">
+    <div class="pdf-viewer-toolbar" role="toolbar" aria-label="Controles do PDF">
+        <h1 class="pdf-viewer-title">{{ viewer_post.title }}<small>PDF oficial · {{ source_host }}</small></h1>
+        <div class="pdf-viewer-actions">
+            <a class="pdf-viewer-btn" href="{{ post_link }}" title="Voltar ao post"><i class="fas fa-arrow-left" aria-hidden="true"></i><span class="label">Voltar</span></a>
+            <button type="button" class="pdf-viewer-btn" data-pdf-zoom="-1" aria-label="Diminuir zoom"><i class="fas fa-search-minus" aria-hidden="true"></i></button>
+            <span class="pdf-viewer-page-info" data-pdf-page-info aria-live="polite">–</span>
+            <button type="button" class="pdf-viewer-btn" data-pdf-zoom="1" aria-label="Aumentar zoom"><i class="fas fa-search-plus" aria-hidden="true"></i></button>
+            <a class="pdf-viewer-btn primary download-btn" href="{{ download_url }}" data-action="download"><i class="fas fa-download" aria-hidden="true"></i><span class="label">Baixar PDF</span></a>
+        </div>
+    </div>
+
+    <div class="pdf-viewer-status" data-pdf-status>
+        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+        <p>Carregando o PDF…</p>
+    </div>
+    <div class="pdf-viewer-pages" data-pdf-pages aria-label="Páginas do PDF"></div>
+    <p class="pdf-viewer-source">Documento oficial do fabricante, exibido sem cópia armazenada no site. <a href="{{ source_url }}" target="_blank" rel="noopener noreferrer">Abrir na fonte oficial</a></p>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    'use strict';
+
+    function initPdfViewer() {
+        var root = document.getElementById('pdfViewer');
+        if (!root || root.dataset.viewerReady === 'true') return;
+        root.dataset.viewerReady = 'true';
+
+        var pagesBox = root.querySelector('[data-pdf-pages]');
+        var statusBox = root.querySelector('[data-pdf-status]');
+        var pageInfo = root.querySelector('[data-pdf-page-info]');
+        var zoomButtons = root.querySelectorAll('[data-pdf-zoom]');
+        var zoomSteps = [0.6, 0.8, 1, 1.25, 1.5, 2, 2.5];
+        var zoomIndex = 2;
+        var pdfDoc = null;
+        var sheets = [];
+        var renderTasks = new Map();
+        var observer = null;
+
+        function actionLink(href, icon, label, external) {
+            var wrap = document.createElement('div');
+            wrap.className = 'pdf-viewer-actions';
+            var link = document.createElement('a');
+            link.className = 'pdf-viewer-btn primary';
+            link.href = href;
+            if (external) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+            var i = document.createElement('i');
+            i.className = 'fas ' + icon;
+            i.setAttribute('aria-hidden', 'true');
+            var span = document.createElement('span');
+            span.className = 'label';
+            span.textContent = label;
+            link.append(i, span);
+            wrap.appendChild(link);
+            return wrap;
+        }
+
+        function fail(message, action) {
+            statusBox.textContent = '';
+            var icon = document.createElement('i');
+            icon.className = 'fas fa-exclamation-circle';
+            icon.setAttribute('aria-hidden', 'true');
+            var text = document.createElement('p');
+            text.textContent = message;
+            statusBox.append(icon, text);
+            if (action) statusBox.appendChild(action);
+            statusBox.hidden = false;
+        }
+
+        function loadScript(src) {
+            return new Promise(function (resolve, reject) {
+                if (window.pdfjsLib) return resolve();
+                var existing = document.querySelector('script[data-pdfjs-loader]');
+                var script = existing || document.createElement('script');
+                script.addEventListener('load', function () { resolve(); });
+                script.addEventListener('error', function () { reject(new Error('pdfjs')); });
+                if (!existing) {
+                    script.src = src;
+                    script.async = true;
+                    script.dataset.pdfjsLoader = 'true';
+                    document.head.appendChild(script);
+                }
+            });
+        }
+
+        function baseWidth() {
+            return Math.max(260, Math.min(pagesBox.clientWidth || root.clientWidth, 1000));
+        }
+
+        function layoutSheet(sheet) {
+            var scale = (baseWidth() / sheet.base.width) * zoomSteps[zoomIndex];
+            sheet.scale = scale;
+            sheet.el.style.width = Math.floor(sheet.base.width * scale) + 'px';
+            sheet.el.style.height = Math.floor(sheet.base.height * scale) + 'px';
+        }
+
+        function renderSheet(sheet) {
+            if (!pdfDoc || sheet.renderedScale === sheet.scale) return;
+            var previous = renderTasks.get(sheet.number);
+            if (previous) previous.cancel();
+            pdfDoc.getPage(sheet.number).then(function (page) {
+                var ratio = Math.min(window.devicePixelRatio || 1, 2);
+                var viewport = page.getViewport({ scale: sheet.scale * ratio });
+                var canvas = sheet.el.querySelector('canvas') || document.createElement('canvas');
+                canvas.width = Math.floor(viewport.width);
+                canvas.height = Math.floor(viewport.height);
+                if (!canvas.parentNode) sheet.el.appendChild(canvas);
+                var task = page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport });
+                renderTasks.set(sheet.number, task);
+                return task.promise.then(function () {
+                    sheet.renderedScale = sheet.scale;
+                    renderTasks.delete(sheet.number);
+                });
+            }).catch(function () { /* renderização cancelada por zoom */ });
+        }
+
+        function updateZoomButtons() {
+            zoomButtons.forEach(function (button) {
+                var step = Number(button.dataset.pdfZoom);
+                button.disabled = !pdfDoc || (step < 0 && zoomIndex === 0) || (step > 0 && zoomIndex === zoomSteps.length - 1);
+            });
+        }
+
+        function applyZoom() {
+            sheets.forEach(function (sheet) { layoutSheet(sheet); sheet.renderedScale = null; });
+            sheets.filter(function (sheet) { return sheet.visible; }).forEach(renderSheet);
+            updateZoomButtons();
+        }
+
+        function buildPages(firstPage) {
+            var base = firstPage.getViewport({ scale: 1 });
+            pageInfo.textContent = '1 / ' + pdfDoc.numPages;
+            observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    var sheet = sheets[Number(entry.target.dataset.page) - 1];
+                    sheet.visible = entry.isIntersecting;
+                    if (entry.isIntersecting) renderSheet(sheet);
+                });
+                var current = sheets.filter(function (sheet) { return sheet.visible; })[0];
+                if (current) pageInfo.textContent = current.number + ' / ' + pdfDoc.numPages;
+            }, { rootMargin: '600px 0px' });
+            for (var number = 1; number <= pdfDoc.numPages; number += 1) {
+                var el = document.createElement('div');
+                el.className = 'pdf-viewer-sheet';
+                el.dataset.page = String(number);
+                el.setAttribute('aria-label', 'Página ' + number);
+                var sheet = { number: number, el: el, base: base, scale: 1, renderedScale: null, visible: false };
+                sheets.push(sheet);
+                layoutSheet(sheet);
+                pagesBox.appendChild(el);
+                observer.observe(el);
+            }
+            statusBox.hidden = true;
+            updateZoomButtons();
+        }
+
+        zoomButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var next = zoomIndex + Number(button.dataset.pdfZoom);
+                if (next < 0 || next >= zoomSteps.length) return;
+                zoomIndex = next;
+                applyZoom();
+            });
+        });
+        var resizeTimer = null;
+        window.addEventListener('resize', function () {
+            if (!pdfDoc || !root.isConnected) return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(applyZoom, 200);
+        });
+        updateZoomButtons();
+
+        fetch(root.dataset.pdfUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (response) {
+                if (response.ok) return response.arrayBuffer();
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    var error = new Error(data.message || 'Não foi possível abrir o PDF agora.');
+                    error.limit = response.status === 403;
+                    throw error;
+                });
+            })
+            .then(function (buffer) {
+                return loadScript(root.dataset.pdfjs).then(function () {
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = root.dataset.pdfjsWorker;
+                    return window.pdfjsLib.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false }).promise;
+                });
+            })
+            .then(function (doc) {
+                pdfDoc = doc;
+                return doc.getPage(1).then(buildPages);
+            })
+            .catch(function (error) {
+                if (error && error.limit) return fail(error.message, actionLink('/planos', 'fa-crown', 'Ver planos', false));
+                var source = root.querySelector('.pdf-viewer-source a');
+                var message = (error && error.message && error.message !== 'pdfjs') ? error.message : 'Não foi possível abrir o PDF agora.';
+                fail(message, source ? actionLink(source.href, 'fa-external-link-alt', 'Abrir na fonte oficial', true) : null);
+            });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPdfViewer);
+    else initPdfViewer();
+    document.addEventListener('pageLoaded', initPdfViewer);
+})();
+</script>
+{% endblock %}

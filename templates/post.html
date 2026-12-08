@@ -257,9 +257,16 @@
                             {% if dl_files_detail and dl_files_detail[0].size %}<span class="download-button-size">{{ dl_files_detail[0].size }}</span>{% endif %}
                         </a>
                         {% endif %}
+                        {% if datasheet_pdf_available(post) %}
+                        <a href="{{ url_for('download_post', post_id=post.id, modo='visualizar') }}" class="btn-view-pdf download-btn" data-action="download">
+                            <i class="fas fa-book-open" aria-hidden="true"></i>
+                            <span>Abrir no navegador</span>
+                            <span class="download-button-format">PDF</span>
+                        </a>
+                        {% endif %}
                         <p class="download-notice">
                             <i class="fas fa-info-circle"></i>
-                            {% if current_user.is_authenticated %}O acesso ao arquivo respeita os limites do seu plano.{% else %}Entre na sua conta para iniciar o download.{% endif %}
+                            {% if current_user.is_authenticated %}O acesso ao arquivo respeita os limites do seu plano.{% if datasheet_pdf_available(post) %} Abrir e baixar o mesmo datasheet no mesmo dia conta uma vez.{% endif %}{% else %}Entre na sua conta para iniciar o download.{% endif %}
                         </p>
                     </div>
                 </div>

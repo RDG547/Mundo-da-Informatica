@@ -5687,6 +5687,21 @@ class Contact(db.Model):
     def __repr__(self):
         return f"Contact('{self.email}', '{self.subject}')"
 
+def _prune_empty_menu_subcategories(nodes, active_ids, active_slugs):
+    """Remove do menu as subcategorias sem posts ativos (nelas ou nas filhas).
+
+    Usa o mesmo critério da página de subcategoria: posts ativos ligados pelo
+    subcategory_id ou, nos posts antigos sem id, pelo slug em Post.subcategory.
+    A página continua acessível; ela só deixa de aparecer no menu enquanto estiver vazia.
+    """
+    pruned = []
+    for node in nodes:
+        children = _prune_empty_menu_subcategories(node.get('children') or [], active_ids, active_slugs)
+        if node.get('id') in active_ids or node.get('slug') in active_slugs or children:
+            pruned.append({**node, 'children': children})
+    return pruned
+
+
 # Contexto global mais completo para templates
 @app.context_processor
 def inject_global_data():
@@ -5708,8 +5723,20 @@ def inject_global_data():
         apply_default_category_data(category_item)
     menu_categories = [category_item for category_item in categories if category_item.show_in_menu]
     home_categories = [category_item for category_item in categories if category_item.featured] or categories
+    active_subcategory_ids = {
+        row[0] for row in db.session.query(Post.subcategory_id)
+        .filter(Post.is_active.is_(True), Post.subcategory_id.isnot(None)).distinct()
+    }
+    active_legacy_subcategory_slugs = {
+        row[0] for row in db.session.query(Post.subcategory)
+        .filter(Post.is_active.is_(True), Post.subcategory_id.is_(None), Post.subcategory.isnot(None)).distinct()
+    }
     menu_subcategory_tree = {
-        str(category_item.id): get_subcategory_tree(category_item.id, public_only=True)
+        str(category_item.id): _prune_empty_menu_subcategories(
+            get_subcategory_tree(category_item.id, public_only=True),
+            active_subcategory_ids,
+            active_legacy_subcategory_slugs,
+        )
         for category_item in menu_categories
     }
 

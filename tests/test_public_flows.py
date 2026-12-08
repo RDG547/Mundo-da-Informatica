@@ -612,3 +612,32 @@ def test_live_catalog_version_includes_downloads_metadata_and_category(client):
         db.session.get(Category, category_id).is_active = False
         db.session.commit()
     assert version() != before
+
+
+def test_menu_hides_subcategories_without_active_posts(client):
+    from app import Subcategory
+
+    with app.app_context():
+        category = Category(name="BIOS", slug="bios", is_active=True, is_visible=True, show_in_menu=True)
+        db.session.add(category)
+        db.session.flush()
+        filled = Subcategory(category_id=category.id, name="BIOS Notebook", slug="bios-notebook", is_active=True, is_visible=True)
+        empty = Subcategory(category_id=category.id, name="BIOS Servidor", slug="bios-servidor", is_active=True, is_visible=True)
+        inactive_only = Subcategory(category_id=category.id, name="BIOS Antigas", slug="bios-antigas", is_active=True, is_visible=True)
+        legacy = Subcategory(category_id=category.id, name="BIOS Desktop", slug="bios-desktop", is_active=True, is_visible=True)
+        db.session.add_all([filled, empty, inactive_only, legacy])
+        db.session.flush()
+        common = dict(content="Conteúdo técnico.", download_link="https://example.test/bios.bin",
+                      category_rel=category, category_str=category.name)
+        db.session.add_all([
+            Post(title="Acer Aspire E1-510", slug="acer-aspire-e1-510", subcategory_id=filled.id, is_active=True, **common),
+            Post(title="Placa antiga", slug="placa-antiga", subcategory_id=inactive_only.id, is_active=False, **common),
+            Post(title="Desktop legado", slug="desktop-legado", subcategory="bios-desktop", is_active=True, **common),
+        ])
+        db.session.commit()
+
+    body = client.get("/").get_data(as_text=True)
+    assert "/subcategoria/bios-notebook" in body
+    assert "/subcategoria/bios-desktop" in body  # post antigo ligado só pelo slug
+    assert "/subcategoria/bios-servidor" not in body
+    assert "/subcategoria/bios-antigas" not in body  # só tem post inativo

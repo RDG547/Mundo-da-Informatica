@@ -64,7 +64,10 @@
     <meta name="robots" content="{{ robots_directive }}">
     <meta name="author" content="{{ site_configs.get('site_name', 'Mundo da Informática') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {# /pesquisa sem termo redireciona para a home, então a busca (noindex) não declara canonical. #}
+    {% if request.endpoint != 'search' %}
     <link rel="canonical" href="{{ canonical_url }}">
+    {% endif %}
     <meta property="og:site_name" content="{{ site_name }}">
     <meta property="og:locale" content="pt_BR">
     {% if component is defined and component %}
@@ -863,7 +866,7 @@
     </script>
 
     <!-- Dynamic Loading -->
-    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261208-stable') }}" data-static-base-script="true"></script>
+    <script src="{{ url_for('static', filename='js/dynamic-loading.js', v='20261231-canonical') }}" data-static-base-script="true"></script>
 
     <!-- Particles Animation -->
     {% if request.endpoint == 'home' %}<script src="{{ url_for('static', filename='js/particles.js') }}"></script>{% endif %}

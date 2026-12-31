@@ -10,14 +10,68 @@ class IndexNowTests(unittest.TestCase):
     def test_sitemap_and_changes(self):
         u = m.ORIGIN + '/example'
         xml = ('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + u + '</loc><lastmod>2026-11-28T12:00:00Z</lastmod></url></urlset>').encode()
-        current = m.parse_sitemap(xml)
+        self.assertEqual(m.parse_sitemap(xml), {u: '2026-11-28T12:00:00Z'})
+        current = {u: {'lastmod': 'x', 'fingerprint': 'new'}}
         self.assertEqual(m.changed_urls({}, current), [u])
         self.assertEqual(m.changed_urls(current, current), [])
-        self.assertEqual(m.changed_urls({u:'old'}, current), [u])
+        self.assertEqual(m.changed_urls({u: {'lastmod': 'x', 'fingerprint': 'old'}}, current), [u])
         with self.assertRaises(ValueError):
             m.parse_sitemap(xml.replace(u.encode(), b'https://other.example/'))
         with self.assertRaises(ValueError):
             m.parse_sitemap(b'<html/>')
+
+    def test_sitemap_accepts_growing_catalogue(self):
+        def sitemap(total):
+            urls = ''.join(f'<url><loc>{m.ORIGIN}/datasheet/x{i}</loc></url>' for i in range(total))
+            return ('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>').encode()
+        self.assertEqual(len(m.parse_sitemap(sitemap(1017))), 1017)
+        with self.assertRaises(ValueError):
+            m.parse_sitemap(sitemap(m.MAX_URLS + 1))
+        with self.assertRaises(ValueError):
+            m.parse_sitemap(sitemap(0))
+
+    def test_reads_only_new_and_edited_pages_unless_full(self):
+        same, edited, new = (m.ORIGIN + p for p in ('/bios/a', '/bios/b', '/bios/c'))
+        previous = {same: {'lastmod': '1', 'fingerprint': 'fa'}, edited: {'lastmod': '1', 'fingerprint': 'fb'}}
+        sitemap = {same: '1', edited: '2', new: '1'}
+        read = []
+        original = m.read_public_page
+        m.read_public_page = lambda url, lastmod: read.append(url) or 'lido'
+        try:
+            entries, checked = m.build_entries(sitemap, previous, full=False)
+            self.assertEqual((read, checked), ([edited, new], 2))
+            self.assertEqual(entries[same], previous[same])
+            self.assertEqual(m.changed_urls(previous, entries), [edited, new])
+            read.clear()
+            self.assertEqual(m.build_entries(sitemap, previous, full=True)[1], 3)
+            self.assertEqual(read, [same, edited, new])
+        finally:
+            m.read_public_page = original
+
+    def test_full_check_runs_once_per_commit_and_never_on_push(self):
+        self.assertFalse(m.needs_full_check('push', 'b', 'a'))
+        self.assertTrue(m.needs_full_check('schedule', 'b', 'a'))
+        self.assertFalse(m.needs_full_check('schedule', 'b', 'b'))
+
+    def test_old_state_format_is_not_resubmitted(self):
+        u = m.ORIGIN + '/bios/a'
+        commit, previous = m.load_state({u: 'fa'})
+        self.assertEqual(commit, '')
+        self.assertEqual(m.changed_urls(previous, {u: {'lastmod': '1', 'fingerprint': 'fa'}}), [])
+        self.assertEqual(m.load_state({'version': 2, 'checked_commit': 'c', 'urls': previous}), ('c', previous))
+        with self.assertRaises(ValueError):
+            m.load_state([])
+
+    def test_rate_limit_waits_less_than_downtime(self):
+        answers = [(429, b'', {}), (503, b'', {}), (200, b'ok', {})]
+        waits = []
+        original_fetch, original_sleep = m.fetch, m.time.sleep
+        m.fetch, m.time.sleep = lambda url: answers.pop(0), waits.append
+        try:
+            self.assertEqual(m.fetch_page(m.ORIGIN + '/x')[0], 200)
+        finally:
+            m.fetch, m.time.sleep = original_fetch, original_sleep
+        self.assertEqual(waits, [5, 30])
 
     def test_fetch_page_retries_transient_failures(self):
         answers = [(502, b'', {}), OSError('timeout'), (200, b'<html></html>', {'Content-Type': 'text/html'})]

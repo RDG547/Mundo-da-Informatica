@@ -70,6 +70,7 @@ def test_public_seo_uses_canonical_urls_and_indexing_directives(client):
             category_rel=category,
             category_str=category.name,
             slug="bios-canonica",
+            tags="NE5532",
             is_active=True,
         )
         db.session.add_all([category, post])
@@ -83,8 +84,15 @@ def test_public_seo_uses_canonical_urls_and_indexing_directives(client):
     paginated_home = client.get('/?page=999999')
     assert paginated_home.status_code == 404
 
-    search_response = client.get('/pesquisa?q=bios')
-    assert 'name="robots" content="noindex,follow"' in search_response.get_data(as_text=True)
+    # /pesquisa sem termo redireciona para a home: a busca não pode apontar canonical para lá.
+    assert client.get('/pesquisa').status_code == 302
+    search_body = client.get('/pesquisa?q=bios').get_data(as_text=True)
+    assert 'name="robots" content="noindex,follow"' in search_body
+    assert 'rel="canonical"' not in search_body
+
+    tagged_body = client.get('/bios-tecnica/bios-canonica').get_data(as_text=True)
+    assert '<link rel="canonical" href="https://mundodainformatica.com/bios-tecnica/bios-canonica">' in tagged_body
+    assert 'href="/pesquisa?q=NE5532" class="tag-item" rel="nofollow"' in tagged_body
 
     category_alias = client.get('/categoria/BIOS%20T%C3%A9cnica')
     assert category_alias.status_code == 301

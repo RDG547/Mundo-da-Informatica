@@ -483,6 +483,8 @@ if (typeof window.DynamicLoader !== 'undefined') {
                     document.head.appendChild(canonical);
                 }
                 canonical.href = head.canonical;
+            } else {
+                canonical?.remove();
             }
 
             (head.metas || []).forEach(({ selector, html }) => {
